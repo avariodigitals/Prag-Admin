@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import PDFDocument from 'pdfkit';
 import ExcelJS from 'exceljs';
@@ -60,6 +61,8 @@ async function renderPdf(rows: ExportRow[]) {
 }
 
 export async function GET(req: NextRequest) {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

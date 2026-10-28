@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession, getCurrentWpUser, isSuperAdmin } from '@/lib/auth';
 import { ADMIN_MODULE_KEYS, appendAuditLog, B2B_SECTION_KEYS, readAdminStore, updateAdminStore } from '@/lib/adminStore';
@@ -18,6 +20,7 @@ interface WpUserRecord {
   id: number;
   name: string;
   slug: string;
+  username?: string;
   email: string;
   roles?: string[];
 }
@@ -73,6 +76,8 @@ function sanitizeB2CModules(value: unknown) {
 }
 
 export async function GET() {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -93,7 +98,7 @@ export async function GET() {
     return {
       id: user.id,
       name: user.name,
-      username: user.slug,
+      username: user.username || user.slug,
       email: user.email,
       roles: Array.isArray(user.roles) ? user.roles : [],
       active: state.active,
@@ -110,6 +115,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -121,13 +128,15 @@ export async function POST(req: NextRequest) {
     username: String(body.username ?? '').trim(),
     name: String(body.name ?? '').trim(),
     email: String(body.email ?? '').trim(),
-    password: String(body.password ?? '').trim(),
+    password: typeof body.password === 'string' && body.password ? body.password : randomBytes(18).toString('base64url'),
     roles: [sanitizeRole(String(body.role ?? 'customer'))],
   };
 
-  if (!payload.username || !payload.email || !payload.password) {
-    return NextResponse.json({ error: 'username, email and password are required.' }, { status: 400 });
+  if (!payload.username || !payload.email) {
+    return NextResponse.json({ error: 'Username and email are required.' }, { status: 400 });
   }
+
+  if (payload.password.length < 12) return NextResponse.json({ error: 'Temporary password must be at least 12 characters, or leave it blank to generate one.' }, { status: 400 });
 
   const wpRes = await fetch(`${WP_API_URL}/wp/v2/users`, {
     method: 'POST',
@@ -144,31 +153,42 @@ export async function POST(req: NextRequest) {
   }
 
   const created = await wpRes.json();
-  await updateAdminStore((current) => ({
-    ...current,
-    users: {
-      ...current.users,
-      [String(created.id)]: {
-        active: true,
-        portals: Array.isArray(body.portals) && body.portals.length > 0 ? body.portals : ['b2c'],
-        b2bSections: sanitizeB2BSections(body.b2bSections),
-        b2cModules: sanitizeB2CModules(body.b2cModules),
+  let accessSaveFailed = false;
+  try {
+    await updateAdminStore((current) => ({
+      ...current,
+      users: {
+        ...current.users,
+        [String(created.id)]: {
+          active: true,
+          portals: Array.isArray(body.portals) ? body.portals.filter((portal: unknown) => portal === 'b2c' || portal === 'b2b') : ['b2c'],
+          b2bSections: sanitizeB2BSections(body.b2bSections),
+          b2cModules: sanitizeB2CModules(body.b2cModules),
+        },
       },
-    },
-  }));
+    }));
 
-  const actor = await getCurrentWpUser(session.token);
-  await appendAuditLog({
-    actorEmail: actor?.email ?? session.user?.user_email ?? 'unknown',
-    action: 'user.created',
-    target: `user:${created.id}`,
-    details: `Created ${created.email} with role ${payload.roles[0]}.`,
-  });
+    const actor = await getCurrentWpUser(session.token);
+    await appendAuditLog({
+      actorEmail: actor?.email ?? session.user?.user_email ?? 'unknown',
+      action: 'user.created',
+      target: `user:${created.id}`,
+      details: `Created ${created.email} with role ${payload.roles[0]}.`,
+    });
+  } catch {
+    accessSaveFailed = true;
+  }
 
-  return NextResponse.json({ success: true, user: created });
+  const welcomeEmailSent = created.prag_welcome_email_status === 'sent';
+  return NextResponse.json({ success: true, user: created, welcomeEmailSent, accessSaveFailed,
+    message: accessSaveFailed ? 'User created, but portal access or the audit record could not be saved. Refresh the user list and update the existing account; do not create it again.'
+      : welcomeEmailSent ? 'User created. Welcome email sent with their sign-in details.'
+      : 'User created, but the welcome email was not confirmed. Check the Prag Core plugin and mail settings; do not create the account again.' });
 }
 
 export async function PUT(req: NextRequest) {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

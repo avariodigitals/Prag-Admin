@@ -1,9 +1,12 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { readB2BAdminStore, writeB2BAdminStore, type B2BSeoOverride, type B2BSeoOverrideMap } from '@/lib/b2bAdminStore';
 import { appendAuditLog } from '@/lib/adminStore';
 import { getSession } from '@/lib/auth';
 
 export async function GET() {
+  const denied = await authorizeApi('b2b:seo');
+  if (denied) return denied;
   try {
     const store = await readB2BAdminStore();
     return NextResponse.json({ success: true, seoOverrides: store.seoOverrides || {} });
@@ -13,6 +16,8 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
+  const denied = await authorizeApi('b2b:seo');
+  if (denied) return denied;
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -60,6 +65,8 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const denied = await authorizeApi('b2b:seo');
+  if (denied) return denied;
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

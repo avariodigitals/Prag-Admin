@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { readB2BAdminStore, updateB2BAdminStore } from '@/lib/b2bAdminStore';
@@ -58,6 +59,8 @@ function getLocalSupportSubmissions(params: { page: number; search: string; stat
 }
 
 export async function GET(req: NextRequest) {
+  const denied = await authorizeApi('b2b:support');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -72,6 +75,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const denied = await authorizeApi('b2b:support');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -90,6 +95,8 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const denied = await authorizeApi('b2b:support');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

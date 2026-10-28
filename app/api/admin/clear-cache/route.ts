@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextResponse } from 'next/server';
 import { revalidateFrontend } from '@/lib/revalidateFrontend';
 
@@ -13,6 +14,8 @@ export const dynamic = 'force-dynamic';
  *   - "all": busts every known cache tag on both frontends
  */
 export async function POST(request: Request) {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   try {
     const body = await request.json().catch(() => ({}));
     const scope: 'products' | 'all' = body?.scope === 'all' ? 'all' : 'products';

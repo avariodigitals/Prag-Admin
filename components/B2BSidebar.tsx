@@ -30,7 +30,7 @@ export default function B2BSidebar({ displayName, email, allowedSections }: { di
   const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
-  const hasRestrictions = Array.isArray(allowedSections) && allowedSections.length > 0;
+  const hasRestrictions = Array.isArray(allowedSections);
 
   const superSettingsChildKeys = ['scripts', 'smtp', 'forms', 'access', 'launch', 'audit'];
 

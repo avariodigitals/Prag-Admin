@@ -33,6 +33,7 @@ type AdminModuleKey =
   | 'reports'
   | 'customers'
   | 'blog'
+  | 'pages'
   | 'stores'
   | 'shipping'
   | 'siteSettings'
@@ -87,6 +88,7 @@ const MODULE_LABELS: Array<{ key: AdminModuleKey; label: string }> = [
   { key: 'reports', label: 'Reports' },
   { key: 'customers', label: 'Customers' },
   { key: 'blog', label: 'Blog Posts' },
+  { key: 'pages', label: 'Pages' },
   { key: 'stores', label: 'Stores' },
   { key: 'shipping', label: 'Shipping' },
   { key: 'siteSettings', label: 'Site Settings' },
@@ -135,6 +137,7 @@ export default function AdminSettingsClient() {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
   const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [userSearch, setUserSearch] = useState('');
   const [updatingUserIds, setUpdatingUserIds] = useState<number[]>([]);
   const [editingB2CUserId, setEditingB2CUserId] = useState<number | null>(null);
   const [draftB2CModules, setDraftB2CModules] = useState<AdminModuleKey[]>([]);
@@ -165,9 +168,10 @@ export default function AdminSettingsClient() {
   );
 
   const filteredUsers = useMemo(() => {
-    if (roleFilter === 'all') return users;
-    return users.filter((user) => (user.roles[0] ?? 'customer') === roleFilter);
-  }, [users, roleFilter]);
+    const search = userSearch.trim().toLowerCase();
+    return users.filter(user => (roleFilter === 'all' || user.roles.includes(roleFilter))
+      && (!search || [user.name, user.username, user.email].some(value => value.toLowerCase().includes(search))));
+  }, [users, roleFilter, userSearch]);
 
   const allVisibleUsersSelected = useMemo(
     () => filteredUsers.length > 0 && filteredUsers.every((user) => selectedUserIds.includes(user.id)),
@@ -193,8 +197,10 @@ export default function AdminSettingsClient() {
         fetch('/api/settings', { cache: 'no-store' }),
       ]);
 
-      const usersJson = usersRes.ok ? await usersRes.json() : { users: [], roles: [] };
-      const settingsJson = settingsRes.ok ? await settingsRes.json() : null;
+      const usersJson = await usersRes.json();
+      if (!usersRes.ok) throw new Error(usersJson.error || 'Failed to load WordPress users.');
+      const settingsJson = await settingsRes.json();
+      if (!settingsRes.ok) throw new Error(settingsJson.error || 'Failed to load admin settings.');
       const auditJson = auditRes.ok ? await auditRes.json() : { logs: [] };
       const siteJson = siteSettingsRes.ok ? await siteSettingsRes.json() : null;
 
@@ -217,6 +223,9 @@ export default function AdminSettingsClient() {
           under_construction_message: siteJson.under_construction_message ?? 'We are currently making improvements to serve you better. Please check back shortly.',
         });
       }
+    } catch (error) {
+      setStatus('error');
+      setStatusMessage(error instanceof Error ? error.message : 'Failed to load admin settings.');
     } finally {
       setLoading(false);
     }
@@ -315,19 +324,40 @@ export default function AdminSettingsClient() {
     setTestEmailMessage(res.ok ? (data.message ?? 'Test email sent successfully.') : (data.error ?? 'SMTP test failed.'));
   }
 
+  async function resendAccessEmail(user: ManagedUser) {
+    if (!window.confirm(`Replace ${user.name || user.username}'s password and email a fresh temporary password to ${user.email}? Their previous password will stop working.`)) return;
+    setUpdatingUserIds(prev => [...prev, user.id]);
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}/resend-welcome`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not confirm the access email.');
+      setStatus('success');
+      setStatusMessage(data.message);
+    } catch (error) {
+      setStatus('error');
+      setStatusMessage(error instanceof Error ? error.message : 'Could not confirm the access email.');
+    } finally {
+      setUpdatingUserIds(prev => prev.filter(id => id !== user.id));
+    }
+  }
+
   async function createUser() {
     setCreating(true);
-    const res = await fetch('/api/admin/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newUser),
-    });
-    setCreating(false);
-    setStatus(res.ok ? 'success' : 'error');
-    setTimeout(() => setStatus('idle'), 2200);
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newUser),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not create user.');
       setNewUser({ username: '', name: '', email: '', password: '', role: 'shop_manager', portals: ['b2c'] });
       await loadData();
+      setStatus(data.welcomeEmailSent && !data.accessSaveFailed ? 'success' : 'error');
+      setStatusMessage(data.message);
+    } catch (error) {
+      setStatus('error');
+      setStatusMessage(error instanceof Error ? error.message : 'Could not create user.');
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -513,6 +543,13 @@ export default function AdminSettingsClient() {
     });
   }
 
+  if (!loading && !settings) {
+    return <div role="alert" className="rounded-2xl border border-red-100 bg-red-50 p-8 text-sm text-red-700">
+      <p>{statusMessage || 'Could not load admin settings.'}</p>
+      <button type="button" className="mt-3 underline" onClick={() => void loadData()}>Retry</button>
+    </div>;
+  }
+
   if (loading || !settings) {
     return <div className="bg-white rounded-2xl border border-gray-100 p-8 text-sm text-gray-500">Loading admin settings...</div>;
   }
@@ -549,12 +586,13 @@ export default function AdminSettingsClient() {
         {activeTab === 'users' && (
           <div className="space-y-6">
             <div className="space-y-3">
-              <h2 className="text-base font-semibold text-gray-900">Create New Admin User</h2>
+              <h2 className="text-base font-semibold text-gray-900">Create New User</h2>
+              <p className="text-sm text-gray-500">New users receive a welcome email. Staff receive a temporary password and must change it before using the portal.</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <input className={inputCls} placeholder="Username" value={newUser.username} onChange={(e) => setNewUser((p) => ({ ...p, username: e.target.value }))} />
                 <input className={inputCls} placeholder="Display Name" value={newUser.name} onChange={(e) => setNewUser((p) => ({ ...p, name: e.target.value }))} />
                 <input className={inputCls} placeholder="Email" type="email" value={newUser.email} onChange={(e) => setNewUser((p) => ({ ...p, email: e.target.value }))} />
-                <input className={inputCls} placeholder="Temporary Password" value={newUser.password} onChange={(e) => setNewUser((p) => ({ ...p, password: e.target.value }))} />
+                <input className={inputCls} type="password" autoComplete="new-password" placeholder="Temporary password (auto-generated if blank)" value={newUser.password} onChange={(e) => setNewUser((p) => ({ ...p, password: e.target.value }))} />
                 <select className={inputCls} value={newUser.role} onChange={(e) => setNewUser((p) => ({ ...p, role: e.target.value }))}>
                   {roles.map((role) => (
                     <option key={role} value={role}>{role}</option>
@@ -572,9 +610,10 @@ export default function AdminSettingsClient() {
 
             <div className="pt-4 border-t border-gray-100">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3">
-                <h3 className="text-base font-semibold text-gray-900">Existing WordPress Users</h3>
+                <h3 className="text-base font-semibold text-gray-900">Existing WordPress Users ({filteredUsers.length} of {users.length})</h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center gap-2">
+                    <input aria-label="Search WordPress users" placeholder="Search name, username or email" className="h-9 w-56 rounded-lg border border-gray-200 px-3 text-xs" value={userSearch} onChange={e => setUserSearch(e.target.value)} />
                     <span className="text-xs text-gray-500">Role:</span>
                     <select
                       className="h-9 px-2 rounded-lg border border-gray-200 text-xs text-gray-700 bg-white"
@@ -717,6 +756,14 @@ export default function AdminSettingsClient() {
                                 className="px-2.5 py-1 rounded border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 disabled:opacity-50"
                               >
                                 Reset Password
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void resendAccessEmail(u)}
+                                disabled={updatingUserIds.includes(u.id) || !u.active || u.portals.length === 0}
+                                className="px-2.5 py-1 rounded border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 disabled:opacity-50"
+                              >
+                                Resend Access Email
                               </button>
                               <span>{updatingUserIds.includes(u.id) ? 'Saving...' : 'WP privileges follow assigned role.'}</span>
                             </div>

@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/adminStore';
@@ -5,6 +6,8 @@ import { appendAuditLog } from '@/lib/adminStore';
 const WP = `${process.env.NEXT_PUBLIC_WP_API_URL ?? 'https://central.prag.global/wp-json'}/wp/v2`;
 
 export async function PUT(req: NextRequest) {
+  const denied = await authorizeApi('blog');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -43,6 +46,8 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await authorizeApi('blog');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

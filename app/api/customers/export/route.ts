@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import PDFDocument from 'pdfkit';
 import ExcelJS from 'exceljs';
@@ -68,6 +69,8 @@ function toPdfBuffer(rows: ReturnType<typeof customerRows>) {
 }
 
 export async function GET(req: NextRequest) {
+  const denied = await authorizeApi('customers');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

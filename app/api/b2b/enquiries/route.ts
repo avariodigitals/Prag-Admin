@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { buildWpAuthHeader, readB2BAdminStore, updateB2BAdminStore } from '@/lib/b2bAdminStore';
@@ -63,6 +64,8 @@ function getLocalEnquiries(params: { page: number; search: string; status: strin
 }
 
 export async function GET(req: NextRequest) {
+  const denied = await authorizeApi('b2b:enquiries');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -104,6 +107,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const denied = await authorizeApi('b2b:enquiries');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -133,6 +138,8 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const denied = await authorizeApi('b2b:enquiries');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

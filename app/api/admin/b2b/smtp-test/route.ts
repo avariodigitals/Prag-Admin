@@ -1,9 +1,12 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { getSession, isAdmin } from '@/lib/auth';
 import { appendB2BAuditLog, readB2BAdminStore } from '@/lib/b2bAdminStore';
 
 export async function POST(req: NextRequest) {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!(await isAdmin(session.token))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

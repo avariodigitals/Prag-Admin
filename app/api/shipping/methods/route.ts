@@ -1,9 +1,12 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 
 const PRAG = process.env.NEXT_PUBLIC_WP_API_URL || 'https://central.prag.global/wp-json';
 
 export async function GET() {
+  const denied = await authorizeApi('shipping');
+  if (denied) return denied;
   try {
     const res = await fetch(`${PRAG}/prag-core/v1/shipping/methods`, { cache: 'no-store' });
     if (!res.ok) {
@@ -17,6 +20,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await authorizeApi('shipping');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

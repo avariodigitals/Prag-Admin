@@ -1,8 +1,11 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextResponse } from 'next/server';
 import { getSession, getCurrentWpUser, isSuperAdmin } from '@/lib/auth';
 import { appendAuditLog, readAdminStore, updateAdminStore } from '@/lib/adminStore';
 
 export async function GET() {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -32,6 +35,8 @@ export async function GET() {
 }
 
 export async function DELETE() {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

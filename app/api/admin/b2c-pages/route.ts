@@ -1,8 +1,11 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextResponse } from 'next/server';
 import { getSession, isAdmin } from '@/lib/auth';
 import { readB2CPages, updateAdminStore } from '@/lib/adminStore';
 
 export async function GET() {
+  const denied = await authorizeApi('pages');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!(await isAdmin(session.token))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -12,6 +15,8 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
+  const denied = await authorizeApi('pages');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!(await isAdmin(session.token))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

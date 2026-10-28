@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Local integration tests run alongside the normal development server.
+  distDir: process.env.PRAG_TEST_BUILD_DIR || '.next',
   httpAgentOptions: {
     keepAlive: true,
   },

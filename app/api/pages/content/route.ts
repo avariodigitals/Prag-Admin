@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextResponse } from 'next/server';
 
 interface PageContent {
@@ -294,6 +295,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  const denied = await authorizeApi('pages');
+  if (denied) return denied;
   try {
     const body = await request.json();
     const { slug, title, content } = body;

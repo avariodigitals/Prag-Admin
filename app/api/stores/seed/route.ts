@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 
@@ -148,6 +149,8 @@ function normalizeStores(data: Array<{ id: number; title?: { rendered?: string }
 }
 
 export async function POST() {
+  const denied = await authorizeApi('stores');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

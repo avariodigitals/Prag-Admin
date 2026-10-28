@@ -1,9 +1,12 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextResponse } from 'next/server';
 import { getCurrentWpUser, getSession, isSuperAdmin } from '@/lib/auth';
 
 const WP_API_URL = process.env.NEXT_PUBLIC_WP_API_URL || 'https://central.prag.global/wp-json';
 
 export async function GET() {
+  const denied = await authorizeApi('superAdmin');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 
-export default function PortalClient({ canAccessB2B }: { canAccessB2B: boolean }) {
+export default function PortalClient({ canAccessB2B, canAccessB2C, b2cHref }: { canAccessB2B: boolean; canAccessB2C: boolean; b2cHref: string }) {
   const router = useRouter();
 
   return (
@@ -40,7 +40,8 @@ export default function PortalClient({ canAccessB2B }: { canAccessB2B: boolean }
 
         <div className="flex flex-col md:flex-row gap-6 w-full max-w-2xl">
           <button
-            onClick={() => router.push('/dashboard')}
+            onClick={() => router.push(b2cHref)}
+            disabled={!canAccessB2C}
             className="group flex-1 relative bg-white border-2 border-gray-100 hover:border-sky-700 rounded-3xl p-8 text-left transition-all duration-200 hover:shadow-xl hover:shadow-sky-700/10 hover:-translate-y-1"
           >
             <div className="w-12 h-12 bg-sky-50 group-hover:bg-sky-700 rounded-2xl flex items-center justify-center mb-6 transition-colors duration-200">
@@ -55,7 +56,7 @@ export default function PortalClient({ canAccessB2B }: { canAccessB2B: boolean }
               </div>
               <h2 className="text-xl font-bold text-gray-900 font-['Space_Grotesk']">Consumer Store</h2>
               <p className="text-gray-400 text-sm mt-2 font-['Space_Grotesk'] leading-relaxed">
-                Manage products, orders, customers, blog posts and site settings for the PRAG storefront.
+                {canAccessB2C ? 'Manage your assigned areas of the PRAG storefront.' : 'B2C access is not enabled for your account.'}
               </p>
             </div>
 

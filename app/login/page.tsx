@@ -87,7 +87,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-xs text-gray-400 mt-6">
-          Only administrators and shop managers can access this panel.
+          Access is limited to the portal areas assigned to your account.
         </p>
       </div>
     </div>

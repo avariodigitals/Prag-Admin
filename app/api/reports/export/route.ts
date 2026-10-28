@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import ExcelJS from 'exceljs';
@@ -45,6 +46,8 @@ async function fetchOrders(date_min: string, date_max: string): Promise<Order[]>
 }
 
 export async function GET(req: NextRequest) {
+  const denied = await authorizeApi('reports');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

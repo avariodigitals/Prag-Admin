@@ -33,6 +33,10 @@ export interface B2CPageRecord {
 
 export const B2B_SECTION_KEYS = [
   'overview',
+  'careers',
+  'support',
+  'seo',
+  'redirects',
   'enquiries',
   'distributors',
   'installations',
@@ -122,6 +126,7 @@ export const ADMIN_MODULE_KEYS = [
   'reports',
   'customers',
   'blog',
+  'pages',
   'stores',
   'shipping',
   'siteSettings',
@@ -149,6 +154,7 @@ const FULL_ACCESS: Record<AdminModuleKey, boolean> = {
   reports: true,
   customers: true,
   blog: true,
+  pages: true,
   stores: true,
   shipping: true,
   siteSettings: true,
@@ -163,13 +169,15 @@ const WP_API_URL = process.env.NEXT_PUBLIC_WP_API_URL || 'https://central.prag.g
 const WP_APP_USER = process.env.WP_APP_USER || '';
 const WP_APP_PASSWORD = process.env.WP_APP_PASSWORD || '';
 
-async function wpAuthHeader(): Promise<Record<string, string>> {
+async function wpAuthHeader(token?: string): Promise<Record<string, string>> {
   // Prefer application-password auth when available; it works even when JWT auth
   // plugins are not present/enabled on the WordPress host.
   if (WP_APP_USER && WP_APP_PASSWORD) {
     const encoded = Buffer.from(`${WP_APP_USER}:${WP_APP_PASSWORD}`).toString('base64');
     return { Authorization: `Basic ${encoded}` };
   }
+
+  if (token) return { Authorization: `Bearer ${token}` };
 
   try {
     const cookieStore = await cookies();
@@ -258,6 +266,8 @@ const DEFAULT_STORE: AdminConfigStore = {
       siteSettings: true,
       adminSettings: false,
     },
+    author: { media: true, blog: true },
+    contributor: { blog: true },
     editor: {
       dashboard: true,
       products: false,
@@ -305,12 +315,12 @@ function mergeWithDefaults(parsed: Partial<AdminConfigStore>): AdminConfigStore 
 
 // ─── WordPress-backed read/write ──────────────────────────────────────────────
 
-async function readFromWordPress(): Promise<AdminConfigStore> {
+async function readFromWordPress(token?: string): Promise<AdminConfigStore> {
   const res = await fetch(`${WP_API_URL}/prag-core/v1/admin-config`, {
-    headers: { 'Content-Type': 'application/json', ...(await wpAuthHeader()) },
+    headers: { 'Content-Type': 'application/json', ...(await wpAuthHeader(token)) },
     cache: 'no-store',
   });
-  if (res.status === 204 || res.status === 404) return DEFAULT_STORE;
+  if (res.status === 204 || (res.status === 404 && !token)) return DEFAULT_STORE;
   if (!res.ok) throw new Error(`WP admin-config GET failed: ${res.status}`);
   const parsed = (await res.json()) as Partial<AdminConfigStore>;
   return mergeWithDefaults(parsed);
@@ -353,11 +363,11 @@ async function writeToFile(data: AdminConfigStore): Promise<void> {
 // production — edits made locally will not "stick" because the next read
 // pulls from WordPress again. This is intentional: production is the single
 // source of truth and localhost content can never reach the live site.
-export async function readAdminStore(): Promise<AdminConfigStore> {
+export async function readAdminStore(token?: string): Promise<AdminConfigStore> {
   try {
-    return await readFromWordPress();
+    return await readFromWordPress(token);
   } catch {
-    if (process.env.NODE_ENV === 'production') throw new Error('Failed to read admin store from WordPress');
+    if (token || process.env.NODE_ENV === 'production') throw new Error('Failed to read admin store from WordPress');
     return DEFAULT_STORE;
   }
 }

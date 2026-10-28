@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/adminStore';
@@ -8,6 +9,8 @@ const AUTH = `consumer_key=${process.env.WC_CONSUMER_KEY}&consumer_secret=${proc
 const WP_API_URL = process.env.NEXT_PUBLIC_WP_API_URL || 'https://central.prag.global/wp-json';
 
 export async function GET() {
+  const denied = await authorizeApi('products');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -62,6 +65,8 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
+  const denied = await authorizeApi('products');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

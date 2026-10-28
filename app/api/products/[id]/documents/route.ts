@@ -1,3 +1,4 @@
+import { authorizeApi } from '@/lib/apiAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/adminStore';
@@ -31,6 +32,8 @@ function mapDoc(doc: RawDoc) {
 }
 
 export async function GET(_: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const denied = await authorizeApi('products');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -47,6 +50,8 @@ export async function GET(_: NextRequest, context: { params: Promise<{ id: strin
 }
 
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const denied = await authorizeApi('products');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -138,6 +143,8 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
 }
 
 export async function DELETE(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const denied = await authorizeApi('products');
+  if (denied) return denied;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

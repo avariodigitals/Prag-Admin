@@ -63,8 +63,8 @@ export default function Sidebar({
   const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set());
   const [cacheStatus, setCacheStatus] = useState<'idle' | 'clearing' | 'done' | 'error'>('idle');
   const allowed = new Set(allowedModules ?? []);
-  const baseItems = NAV.filter((item) => allowed.size === 0 || allowed.has(item.moduleKey));
-  const navItems: NavItem[] = canManageAccess && (allowed.size === 0 || allowed.has('adminSettings'))
+  const baseItems = NAV.filter((item) => allowedModules === undefined || allowed.has(item.moduleKey));
+  const navItems: NavItem[] = canManageAccess && (allowedModules === undefined || allowed.has('adminSettings'))
     ? [...baseItems, { href: '/dashboard/admin-settings', label: 'Admin Settings', icon: Shield, moduleKey: 'adminSettings', exact: false, tooltip: 'Manage admin users and role permissions' }]
     : baseItems;
 
@@ -202,7 +202,7 @@ export default function Sidebar({
               <Link href="/dashboard/b2b" onClick={() => setIsOpen(false)} title="Switch to the B2B admin portal" className="text-xs text-amber-700 hover:underline font-medium">Switch to B2B →</Link>
             </div>
           </div>
-          <button
+          {canManageAccess && <button
             onClick={clearCache}
             disabled={cacheStatus === 'clearing'}
             title="Clear the Next.js data cache on both shop.prag.global and www.prag.global"
@@ -216,7 +216,7 @@ export default function Sidebar({
           >
             <RefreshCw size={16} className={cacheStatus === 'clearing' ? 'animate-spin' : ''} />
             {cacheStatus === 'clearing' ? 'Clearing cache…' : cacheStatus === 'done' ? 'Cache cleared!' : cacheStatus === 'error' ? 'Failed — try again' : 'Clear Site Cache'}
-          </button>
+          </button>}
           <a href="https://shop.prag.global" target="_blank" rel="noopener noreferrer" title="Open the PRAG storefront in a new tab"
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors">
             <ExternalLink size={16} />
