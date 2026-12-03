@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { Save, AlertCircle, CheckCircle2, Library, Trash2 } from 'lucide-react';
+import { Save, AlertCircle, CheckCircle2, Library, Trash2, Plus } from 'lucide-react';
 import Image from 'next/image';
 import MediaPicker from '@/components/MediaPicker';
 import { revalidateBlog } from '@/lib/revalidateFrontend';
@@ -17,6 +17,7 @@ interface BlogEditorProps {
     slug?: string;
     status?: string;
     featured_media?: number;
+    categories?: number[];
     title?: { rendered?: string };
     excerpt?: { rendered?: string };
     content?: { rendered?: string };
@@ -27,6 +28,12 @@ interface BlogEditorProps {
     };
   };
   initialFeaturedImageUrl?: string | null;
+}
+
+interface BlogCategory {
+  id: number;
+  name: string;
+  slug: string;
 }
 
 const inputCls = 'w-full h-11 px-4 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all';
@@ -42,6 +49,12 @@ export default function BlogEditor({ mode, initialPost, initialFeaturedImageUrl 
   const [status, setStatus] = useState(initialPost?.status ?? 'draft');
   const [featuredMedia, setFeaturedMedia] = useState<number>(initialPost?.featured_media ?? 0);
   const [featuredImageUrl, setFeaturedImageUrl] = useState<string | null>(initialFeaturedImageUrl ?? null);
+  const [categories, setCategories] = useState<BlogCategory[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<number[]>(initialPost?.categories ?? []);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [categorySaving, setCategorySaving] = useState(false);
+  const [categoryError, setCategoryError] = useState('');
 
   function handleTitleChange(value: string) {
     setTitle(value);
@@ -65,6 +78,47 @@ export default function BlogEditor({ mode, initialPost, initialFeaturedImageUrl 
   const [imageUploading, setImageUploading] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCategories() {
+      try {
+        const res = await fetch('/api/posts/categories');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? 'Could not load blog categories.');
+        if (!cancelled) setCategories(data);
+      } catch (error) {
+        if (!cancelled) setCategoryError(error instanceof Error ? error.message : 'Could not load blog categories.');
+      } finally {
+        if (!cancelled) setCategoriesLoading(false);
+      }
+    }
+    void loadCategories();
+    return () => { cancelled = true; };
+  }, []);
+
+  async function createCategory() {
+    const name = newCategoryName.trim();
+    if (!name) return;
+    setCategorySaving(true);
+    setCategoryError('');
+    try {
+      const res = await fetch('/api/posts/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const category = await res.json();
+      if (!res.ok) throw new Error(category.error ?? 'Could not create category.');
+      setCategories((current) => [...current, category].sort((a, b) => a.name.localeCompare(b.name)));
+      setSelectedCategories((current) => [...new Set([...current, category.id])]);
+      setNewCategoryName('');
+    } catch (error) {
+      setCategoryError(error instanceof Error ? error.message : 'Could not create category.');
+    } finally {
+      setCategorySaving(false);
+    }
+  }
 
   async function uploadImage(file: File) {
     setImageUploading(true);
@@ -90,6 +144,10 @@ export default function BlogEditor({ mode, initialPost, initialFeaturedImageUrl 
 
   async function savePost() {
     if (!title.trim()) return;
+    if (selectedCategories.length === 0) {
+      setCategoryError('Select at least one category before saving.');
+      return;
+    }
     setSaveState('saving');
     const editId = initialPost?.id;
 
@@ -100,6 +158,7 @@ export default function BlogEditor({ mode, initialPost, initialFeaturedImageUrl 
       excerpt,
       content,
       status,
+      categories: selectedCategories,
       featured_media: featuredMedia,
       seo: {
         title: seoTitle,
@@ -169,6 +228,51 @@ export default function BlogEditor({ mode, initialPost, initialFeaturedImageUrl 
               <option value="pending">Pending Review</option>
               <option value="private">Private</option>
             </select>
+          </div>
+          <div className="space-y-3 md:col-span-2">
+            <label className="text-sm font-semibold text-gray-700">Blog Categories</label>
+            {categoriesLoading ? (
+              <p className="text-sm text-gray-400">Loading categories...</p>
+            ) : categories.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {categories.map((category) => (
+                  <label key={category.id} className="flex items-center gap-2 text-sm text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={selectedCategories.includes(category.id)}
+                      onChange={(event) => {
+                        setCategoryError('');
+                        setSelectedCategories((current) => event.target.checked
+                          ? [...new Set([...current, category.id])]
+                          : current.filter((id) => id !== category.id));
+                      }}
+                      className="rounded border-gray-300 text-sky-700 focus:ring-sky-500"
+                    />
+                    {category.name}
+                  </label>
+                ))}
+              </div>
+            ) : !categoryError ? (
+              <p className="text-sm text-gray-400">No categories yet. Create one below.</p>
+            ) : null}
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                className={`${inputCls} sm:max-w-xs`}
+                value={newCategoryName}
+                onChange={(event) => setNewCategoryName(event.target.value)}
+                placeholder="Add category (e.g. Solar)"
+                aria-label="New blog category name"
+              />
+              <button
+                type="button"
+                onClick={() => void createCategory()}
+                disabled={categorySaving || !newCategoryName.trim()}
+                className="inline-flex items-center justify-center gap-2 px-4 h-11 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                <Plus size={15} /> {categorySaving ? 'Adding...' : 'Add Category'}
+              </button>
+            </div>
+            {categoryError && <p className="text-sm text-red-600">{categoryError}</p>}
           </div>
           <div className="space-y-1.5 md:col-span-2">
             <label className="text-sm font-semibold text-gray-700">Excerpt</label>

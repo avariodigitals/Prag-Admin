@@ -19,6 +19,12 @@ export async function PUT(req: NextRequest) {
   for (const key of ['status', 'title', 'slug', 'excerpt', 'content', 'featured_media']) {
     if (payload[key] !== undefined) postBody[key] = payload[key];
   }
+  if (Array.isArray(payload.categories)) {
+    if (!payload.categories.every((category: unknown) => Number.isInteger(category) && Number(category) > 0)) {
+      return NextResponse.json({ error: 'Invalid categories' }, { status: 400 });
+    }
+    postBody.categories = [...new Set(payload.categories)];
+  }
 
   if (payload.seo && typeof payload.seo === 'object') {
     postBody.meta = {
@@ -60,6 +66,12 @@ export async function POST(req: NextRequest) {
     status: payload.status || 'draft',
     featured_media: payload.featured_media || 0,
   };
+  if (Array.isArray(payload.categories)) {
+    if (!payload.categories.every((category: unknown) => Number.isInteger(category) && Number(category) > 0)) {
+      return NextResponse.json({ error: 'Invalid categories' }, { status: 400 });
+    }
+    postBody.categories = [...new Set(payload.categories)];
+  }
 
   if (payload.seo && typeof payload.seo === 'object') {
     postBody.meta = {

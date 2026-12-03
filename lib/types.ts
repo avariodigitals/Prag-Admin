@@ -249,6 +249,7 @@ export interface WPPost {
   id: number;
   slug: string;
   status: string;
+  categories?: number[];
   title: { rendered: string };
   excerpt: { rendered: string };
   date: string;

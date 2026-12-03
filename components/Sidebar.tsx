@@ -39,7 +39,17 @@ const NAV: NavItem[] = [
   { href: '/dashboard/orders', label: 'Orders', icon: ShoppingCart, moduleKey: 'orders', tooltip: 'View and manage customer orders' },
   { href: '/dashboard/reports', label: 'Reports', icon: BarChart3, moduleKey: 'reports', tooltip: 'View sales and performance reports' },
   { href: '/dashboard/customers', label: 'Customers', icon: Users, moduleKey: 'customers', tooltip: 'View and export customer list' },
-  { href: '/dashboard/blog', label: 'Blog Posts', icon: FileText, moduleKey: 'blog', tooltip: 'Manage Knowledge Center blog posts' },
+  {
+    href: '/dashboard/blog',
+    label: 'Blog',
+    icon: FileText,
+    moduleKey: 'blog',
+    tooltip: 'Manage Knowledge Center blog posts and categories',
+    children: [
+      { href: '/dashboard/blog', label: 'All Posts', tooltip: 'Browse and manage blog posts' },
+      { href: '/dashboard/blog/categories', label: 'Categories', tooltip: 'View and manage blog categories' },
+    ],
+  },
   { href: '/dashboard/pages', label: 'Pages', icon: FileText, moduleKey: 'pages', tooltip: 'Edit static page content (About, Contact, etc.)' },
   { href: '/dashboard/stores', label: 'Stores', icon: MapPin, moduleKey: 'stores', tooltip: 'Manage PRAG store locations' },
   { href: '/dashboard/shipping', label: 'Shipping', icon: Truck, moduleKey: 'shipping', tooltip: 'Manage shipping options, city-based delivery zones and pricing' },
@@ -72,6 +82,9 @@ export default function Sidebar({
   useEffect(() => {
     if (pathname.startsWith('/dashboard/products')) {
       setExpandedMenus((prev) => new Set(prev).add('/dashboard/products'));
+    }
+    if (pathname.startsWith('/dashboard/blog')) {
+      setExpandedMenus((prev) => new Set(prev).add('/dashboard/blog'));
     }
   }, [pathname]);
 
