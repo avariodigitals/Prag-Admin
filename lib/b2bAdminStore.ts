@@ -255,7 +255,9 @@ export interface B2BLaunchConfig {
 export interface B2BPopupConfig {
   enabled: boolean;
   title: string;
+  showTitle: boolean;
   message: string;
+  showMessage: boolean;
   imageUrl: string;
   imageAlt: string;
   mobileImageUrl: string;
@@ -1024,7 +1026,9 @@ const DEFAULT_SETTINGS: B2BSettings = {
   popup: {
     enabled: false,
     title: '',
+    showTitle: false,
     message: '',
+    showMessage: false,
     imageUrl: '',
     imageAlt: '',
     mobileImageUrl: '',
@@ -1036,7 +1040,9 @@ const DEFAULT_SETTINGS: B2BSettings = {
   b2cPopup: {
     enabled: false,
     title: '',
+    showTitle: false,
     message: '',
+    showMessage: false,
     imageUrl: '',
     imageAlt: '',
     mobileImageUrl: '',
@@ -2124,6 +2130,8 @@ function normalizePopupConfig(popup?: Partial<B2BPopupConfig> | null): B2BPopupC
   return {
     ...DEFAULT_SETTINGS.popup,
     ...(popup ?? {}),
+    showTitle: popup?.showTitle === true,
+    showMessage: popup?.showMessage === true,
     targetPages: Array.isArray(popup?.targetPages)
       ? popup.targetPages.map((route) => String(route).trim()).filter(Boolean)
       : [],

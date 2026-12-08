@@ -13,9 +13,11 @@ function popupValidationError(value: unknown, site: string): string | null {
     || /^(https?:|mailto:|tel:)/i.test(href);
   const hasTargetPages = Array.isArray(popup.targetPages)
     && popup.targetPages.some((route) => typeof route === 'string' && route.startsWith('/'));
+  const hasFlyerImage = [popup.imageUrl, popup.mobileImageUrl]
+    .some((image) => typeof image === 'string' && image.trim());
 
-  if (!String(popup.title ?? '').trim() || !String(popup.ctaLabel ?? '').trim() || !validHref || !hasTargetPages) {
-    return `${site} popup needs a title, CTA label, valid destination URL, and at least one target page before it can be enabled.`;
+  if (!hasFlyerImage || !validHref || !hasTargetPages) {
+    return `${site} popup needs a flyer image, valid destination URL, and at least one target page before it can be enabled.`;
   }
   return null;
 }

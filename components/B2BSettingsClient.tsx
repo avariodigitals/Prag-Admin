@@ -587,7 +587,7 @@ export default function B2BSettingsClient({
                   <h2 className="text-base font-semibold text-gray-900">
                     {popupSite === 'b2b' ? 'Prag B2B Popup' : 'Prag Main Site Popup'}
                   </h2>
-                  <p className="text-sm text-gray-500">The CTA button opens the destination you enter below. Select the pages where this popup should appear.</p>
+                  <p className="text-sm text-gray-500">The full flyer is clickable and opens its destination. Select the pages where this popup should appear.</p>
                 </div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
                   <input
@@ -601,34 +601,56 @@ export default function B2BSettingsClient({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <label className="space-y-1 md:col-span-2">
-                  <span className="text-sm font-medium text-gray-700">Title</span>
-                  <input className={inputCls} value={activePopup.title}
-                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, title: event.target.value }))} />
-                </label>
-                <label className="space-y-1 md:col-span-2">
-                  <span className="text-sm font-medium text-gray-700">Message</span>
-                  <textarea className={areaCls} value={activePopup.message}
-                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, message: event.target.value }))} />
-                </label>
+                <div className="space-y-3 md:col-span-2">
+                  <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={activePopup.showTitle}
+                      onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, showTitle: event.target.checked }))}
+                      className="h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
+                    />
+                    Show title
+                  </label>
+                  {activePopup.showTitle && (
+                    <input
+                      aria-label="Popup title"
+                      className={inputCls}
+                      value={activePopup.title}
+                      onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, title: event.target.value }))}
+                    />
+                  )}
+                  <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={activePopup.showMessage}
+                      onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, showMessage: event.target.checked }))}
+                      className="h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
+                    />
+                    Show message
+                  </label>
+                  {activePopup.showMessage && (
+                    <textarea
+                      aria-label="Popup message"
+                      className={areaCls}
+                      value={activePopup.message}
+                      onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, message: event.target.value }))}
+                    />
+                  )}
+                </div>
                 {renderPopupImageControl('desktop')}
                 {renderPopupImageControl('mobile')}
                 <label className="space-y-1">
-                  <span className="text-sm font-medium text-gray-700">CTA button label</span>
-                  <input className={inputCls} required value={activePopup.ctaLabel}
-                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, ctaLabel: event.target.value }))} />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-sm font-medium text-gray-700">CTA destination URL</span>
+                  <span className="text-sm font-medium text-gray-700">Flyer destination URL</span>
                   <input className={inputCls} required placeholder="/contact or https://..."
                     value={activePopup.ctaHref}
                     onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, ctaHref: event.target.value }))} />
-                  <span className="block text-xs text-gray-500">The button links here. Use a page path (such as /contact) or a complete https:// URL.</span>
+                  <span className="block text-xs text-gray-500">Clicking anywhere on the flyer opens this page. Use a path like /contact or a complete https:// URL.</span>
                 </label>
                 <label className="space-y-1">
-                  <span className="text-sm font-medium text-gray-700">Opt-out duration (days)</span>
+                  <span className="text-sm font-medium text-gray-700">Hide after closing (days)</span>
                   <input type="number" min={1} max={365} className={inputCls} value={activePopup.dismissDays}
                     onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, dismissDays: Number(event.target.value) }))} />
+                  <span className="block text-xs text-gray-500">This is applied silently; visitors won&apos;t see a day-count message.</span>
                 </label>
               </div>
 
@@ -666,7 +688,7 @@ export default function B2BSettingsClient({
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {[
                   ['Impressions', activePopupMetrics?.impressions ?? 0],
-                  ['CTA clicks', activePopupMetrics?.clicks ?? 0],
+                  ['Flyer clicks', activePopupMetrics?.clicks ?? 0],
                   ['Dismissals', activePopupMetrics?.dismissals ?? 0],
                   ['Opt-outs', activePopupMetrics?.optOuts ?? 0],
                 ].map(([label, value]) => (
