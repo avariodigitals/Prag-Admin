@@ -19,6 +19,7 @@ export async function GET() {
             footer: settings.footer,
             integrations: settings.integrations,
             launch: settings.launch,
+            popup: settings.popup,
             scripts: settings.scripts,
           }
         : undefined,

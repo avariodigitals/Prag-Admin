@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { getB2BAllowedSections, getSession, isSuperAdmin } from '@/lib/auth';
 import { readB2BAdminStore } from '@/lib/b2bAdminStore';
+import { readB2CPages } from '@/lib/adminStore';
 import B2BSettingsClient from '@/components/B2BSettingsClient';
 import B2BAccessClient from '@/components/B2BAccessClient';
 import B2BCaseStudiesClient from '@/components/B2BCaseStudiesClient';
@@ -60,6 +61,12 @@ export default async function B2BAdminSectionPage({ params }: { params: Promise<
   }
 
   const store = await readB2BAdminStore();
+  const b2cPages = section === 'site-settings'
+    ? await readB2CPages().catch((error: unknown) => {
+        console.error('Failed to load B2C popup target pages:', error);
+        return [];
+      })
+    : [];
 
   if (!(section in SECTION_TITLES)) {
     notFound();
@@ -69,12 +76,16 @@ export default async function B2BAdminSectionPage({ params }: { params: Promise<
     return (
       <SectionShell
         title={SECTION_TITLES[section]}
-        description="Manage core b2b website settings: site details, header and footer."
+        description="Manage core B2B website settings, including popup campaigns, site details, header, and footer."
       >
         <B2BSettingsClient
           initialSettings={store.settings}
           auditRecords={store.audit}
-          allowedTabs={['site', 'header', 'footer', 'integrations', '404-logs']}
+          popupMetrics={store.popupMetrics}
+          b2cPopupMetrics={store.b2cPopupMetrics}
+          pageRoutes={store.pages.map((page) => ({ route: page.route, title: page.title }))}
+          b2cPageRoutes={b2cPages.map((page) => ({ route: page.route, title: page.title }))}
+          allowedTabs={['site', 'popup', 'header', 'footer', 'integrations', '404-logs']}
           defaultTab="site"
         />
       </SectionShell>

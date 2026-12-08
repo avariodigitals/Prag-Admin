@@ -2,11 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Library, RefreshCcw, Save } from 'lucide-react';
-import { revalidateB2BContent } from '@/lib/revalidateFrontend';
+import { revalidateB2BContent, revalidateFrontend } from '@/lib/revalidateFrontend';
 import B2BAccessClient from '@/components/B2BAccessClient';
 import B2BRedirectsClient from '@/components/B2BRedirectsClient';
 import MediaPicker from '@/components/MediaPicker';
-import type { B2BAuditRecord, B2BHeaderMenuItem, B2BSettings, B2BSectionKey } from '@/lib/b2bAdminStore';
+import type {
+  B2BAuditRecord,
+  B2BHeaderMenuItem,
+  B2BPopupConfig,
+  B2BPopupMetrics,
+  B2BSettings,
+  B2BSectionKey,
+} from '@/lib/b2bAdminStore';
 
 const inputCls = 'w-full h-10 px-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500';
 const areaCls = 'w-full min-h-24 p-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500';
@@ -21,9 +28,11 @@ type FrontendPullReport = {
   footerColumnsCreatedTitles: string[];
 };
 
-type Section = 'site' | 'header' | 'footer' | 'integrations' | '404-logs' | 'scripts' | 'smtp' | 'forms' | 'access' | 'launch' | 'audit' | 'redirects';
+type Section = 'site' | 'popup' | 'header' | 'footer' | 'integrations' | '404-logs' | 'scripts' | 'smtp' | 'forms' | 'access' | 'launch' | 'audit' | 'redirects';
 
 type HeaderMenuKey = 'solutionsMenuItems' | 'productsMenuItems' | 'companyMenuItems';
+type PopupSite = 'b2b' | 'b2c';
+type PopupImageVariant = 'desktop' | 'mobile';
 
 function normalizeHeaderMenuItems(items: B2BHeaderMenuItem[] | undefined): B2BHeaderMenuItem[] {
   if (!Array.isArray(items)) return [];
@@ -232,6 +241,7 @@ function HeaderMenuEditor({
 
 const ALL_TABS: Array<{ key: Section; label: string }> = [
   { key: 'site', label: 'Site' },
+  { key: 'popup', label: 'Popup' },
   { key: 'header', label: 'Header' },
   { key: 'footer', label: 'Footer' },
   { key: 'integrations', label: 'Integrations' },
@@ -250,6 +260,10 @@ export default function B2BSettingsClient({
   allowedTabs,
   defaultTab,
   auditRecords,
+  popupMetrics,
+  b2cPopupMetrics,
+  pageRoutes,
+  b2cPageRoutes,
   showAccessManager,
   enableFrontendPull,
 }: {
@@ -257,6 +271,10 @@ export default function B2BSettingsClient({
   allowedTabs?: Section[];
   defaultTab?: Section;
   auditRecords?: B2BAuditRecord[];
+  popupMetrics?: B2BPopupMetrics;
+  b2cPopupMetrics?: B2BPopupMetrics;
+  pageRoutes?: Array<{ route: string; title: string }>;
+  b2cPageRoutes?: Array<{ route: string; title: string }>;
   showAccessManager?: boolean;
   enableFrontendPull?: boolean;
 }) {
@@ -286,6 +304,7 @@ export default function B2BSettingsClient({
   const [settings, setSettings] = useState<B2BSettings>(initialSettings);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [saveErrorMessage, setSaveErrorMessage] = useState('');
   const [testEmail, setTestEmail] = useState('');
   const [testState, setTestState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [testMessage, setTestMessage] = useState('');
@@ -296,9 +315,29 @@ export default function B2BSettingsClient({
   const [redirectInputs, setRedirectInputs] = useState<Record<string, string>>({});
   const [redirectSaving, setRedirectSaving] = useState<Record<string, boolean>>({});
   const [redirectSaved, setRedirectSaved] = useState<Record<string, boolean>>({});
+  const [popupMediaPickerOpen, setPopupMediaPickerOpen] = useState(false);
+  const [popupImageUploading, setPopupImageUploading] = useState<string | null>(null);
+  const [popupImageError, setPopupImageError] = useState('');
+  const [popupSite, setPopupSite] = useState<PopupSite>('b2b');
+  const [popupMediaTarget, setPopupMediaTarget] = useState<{ site: PopupSite; variant: PopupImageVariant } | null>(null);
 
   const allAuditRecords = Array.isArray(auditRecords) ? auditRecords : [];
   const logs404 = allAuditRecords.filter((entry) => entry.action === '404.not-found');
+  const activePopup = popupSite === 'b2b' ? settings.popup : settings.b2cPopup;
+  const activePopupRoutes = popupSite === 'b2b' ? pageRoutes : b2cPageRoutes;
+  const activePopupMetrics = popupSite === 'b2b' ? popupMetrics : b2cPopupMetrics;
+
+  function updatePopup(site: PopupSite, updater: (popup: B2BPopupConfig) => B2BPopupConfig) {
+    setSettings((prev) => site === 'b2b'
+      ? { ...prev, popup: updater(prev.popup) }
+      : { ...prev, b2cPopup: updater(prev.b2cPopup) });
+  }
+
+  function setPopupImage(site: PopupSite, variant: PopupImageVariant, imageUrl: string, imageAlt: string) {
+    updatePopup(site, (popup) => variant === 'desktop'
+      ? { ...popup, imageUrl, imageAlt }
+      : { ...popup, mobileImageUrl: imageUrl });
+  }
 
   async function createRedirectFrom404(entryId: string, source: string) {
     const destination = (redirectInputs[entryId] ?? '').trim();
@@ -349,6 +388,7 @@ export default function B2BSettingsClient({
   function save() {
     setSaving(true);
     setStatus('idle');
+    setSaveErrorMessage('');
     fetch('/api/admin/b2b/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -358,15 +398,105 @@ export default function B2BSettingsClient({
       .then(({ ok, data }) => {
         setSaving(false);
         setStatus(ok ? 'success' : 'error');
+        if (!ok) setSaveErrorMessage(String(data?.error ?? 'Something went wrong while saving.'));
         if (ok && data?.settings) {
           setSettings(data.settings as B2BSettings);
           revalidateB2BContent();
+          void revalidateFrontend({ paths: ['/'], tags: ['b2c-public-content'], b2cOnly: true });
         }
       })
       .catch(() => {
         setSaving(false);
         setStatus('error');
+        setSaveErrorMessage('Could not reach the server while saving.');
       });
+  }
+
+  async function uploadPopupImage(file: File, site: PopupSite, variant: PopupImageVariant) {
+    const uploadKey = `${site}-${variant}`;
+    setPopupImageUploading(uploadKey);
+    setPopupImageError('');
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await fetch('/api/admin/b2b/upload-image', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.url !== 'string') {
+        setPopupImageError(String(data?.error ?? 'Image upload failed.'));
+        return;
+      }
+
+      setPopupImage(site, variant, data.url, String(data.alt ?? file.name));
+    } catch (error) {
+      console.error('Popup image upload failed', error);
+      setPopupImageError('Image upload failed. Check your connection and try again.');
+    } finally {
+      setPopupImageUploading((current) => current === uploadKey ? null : current);
+    }
+  }
+
+  function renderPopupImageControl(variant: PopupImageVariant) {
+    const uploadKey = `${popupSite}-${variant}`;
+    const imageUrl = variant === 'desktop' ? activePopup.imageUrl : activePopup.mobileImageUrl;
+    const imageAlt = activePopup.imageAlt;
+    const label = variant === 'desktop' ? 'Desktop image' : 'Mobile image';
+
+    return (
+      <div className="space-y-2">
+        <label className="space-y-1 block">
+          <span className="text-sm font-medium text-gray-700">{label}</span>
+          <input
+            className={inputCls}
+            placeholder="Choose or upload an image"
+            value={imageUrl}
+            onChange={(event) => setPopupImage(popupSite, variant, event.target.value, imageAlt)}
+          />
+        </label>
+        {variant === 'desktop' && (
+          <label className="space-y-1 block">
+            <span className="text-xs text-gray-500">Image description (alt text)</span>
+            <input
+              className={inputCls}
+              value={imageAlt}
+              onChange={(event) => setPopupImage(popupSite, variant, imageUrl, event.target.value)}
+            />
+          </label>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPopupMediaTarget({ site: popupSite, variant });
+              setPopupMediaPickerOpen(true);
+            }}
+            className="h-9 px-3 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 inline-flex items-center gap-2"
+          >
+            <Library size={14} />
+            Choose from Media Library
+          </button>
+          <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-gray-200 px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50">
+            {popupImageUploading === uploadKey ? 'Uploading...' : `Upload ${variant} image`}
+            <input
+              type="file"
+              accept="image/*"
+              disabled={popupImageUploading === uploadKey}
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                const site = popupSite;
+                event.target.value = '';
+                if (file) void uploadPopupImage(file, site, variant);
+              }}
+            />
+          </label>
+        </div>
+        {popupImageError && <p role="alert" className="text-sm text-red-600">{popupImageError}</p>}
+      </div>
+    );
   }
 
   async function runSmtpTest() {
@@ -433,6 +563,139 @@ export default function B2BSettingsClient({
       </div>
 
       <div className="p-4 md:p-6 space-y-6">
+        {activeTab === 'popup' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap gap-2">
+              {([
+                ['b2b', 'Prag B2B'],
+                ['b2c', 'Prag main site'],
+              ] as const).map(([site, label]) => (
+                <button
+                  key={site}
+                  type="button"
+                  onClick={() => setPopupSite(site)}
+                  className={`rounded-full px-4 py-2 text-sm font-medium ${popupSite === site ? 'bg-sky-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <section className="rounded-xl border border-gray-200 p-4 md:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-semibold text-gray-900">
+                    {popupSite === 'b2b' ? 'Prag B2B Popup' : 'Prag Main Site Popup'}
+                  </h2>
+                  <p className="text-sm text-gray-500">The CTA button opens the destination you enter below. Select the pages where this popup should appear.</p>
+                </div>
+                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={activePopup.enabled}
+                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, enabled: event.target.checked }))}
+                    className="h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
+                  />
+                  Enabled
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="space-y-1 md:col-span-2">
+                  <span className="text-sm font-medium text-gray-700">Title</span>
+                  <input className={inputCls} value={activePopup.title}
+                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, title: event.target.value }))} />
+                </label>
+                <label className="space-y-1 md:col-span-2">
+                  <span className="text-sm font-medium text-gray-700">Message</span>
+                  <textarea className={areaCls} value={activePopup.message}
+                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, message: event.target.value }))} />
+                </label>
+                {renderPopupImageControl('desktop')}
+                {renderPopupImageControl('mobile')}
+                <label className="space-y-1">
+                  <span className="text-sm font-medium text-gray-700">CTA button label</span>
+                  <input className={inputCls} required value={activePopup.ctaLabel}
+                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, ctaLabel: event.target.value }))} />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-sm font-medium text-gray-700">CTA destination URL</span>
+                  <input className={inputCls} required placeholder="/contact or https://..."
+                    value={activePopup.ctaHref}
+                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, ctaHref: event.target.value }))} />
+                  <span className="block text-xs text-gray-500">The button links here. Use a page path (such as /contact) or a complete https:// URL.</span>
+                </label>
+                <label className="space-y-1">
+                  <span className="text-sm font-medium text-gray-700">Opt-out duration (days)</span>
+                  <input type="number" min={1} max={365} className={inputCls} value={activePopup.dismissDays}
+                    onChange={(event) => updatePopup(popupSite, (popup) => ({ ...popup, dismissDays: Number(event.target.value) }))} />
+                </label>
+              </div>
+
+              <div className="border-t border-gray-100 pt-4">
+                <h3 className="text-sm font-semibold text-gray-900">Show on these pages</h3>
+                <p className="text-xs text-gray-500 mt-1 mb-3">Select one or more page routes. Dynamic page templates match their live URLs.</p>
+                <div className="max-h-64 overflow-y-auto rounded-lg border border-gray-200 divide-y divide-gray-100">
+                  {(activePopupRoutes ?? []).length === 0 ? (
+                    <p className="p-3 text-sm text-gray-500">No page routes are available yet.</p>
+                  ) : activePopupRoutes?.map((page) => (
+                    <label key={page.route} className="flex items-center gap-3 p-3 text-sm hover:bg-gray-50">
+                      <input
+                        type="checkbox"
+                        checked={activePopup.targetPages.includes(page.route)}
+                        onChange={(event) => updatePopup(popupSite, (popup) => ({
+                          ...popup,
+                          targetPages: event.target.checked
+                            ? [...popup.targetPages, page.route]
+                            : popup.targetPages.filter((route) => route !== page.route),
+                        }))}
+                        className="h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-medium text-gray-800">{page.title}</span>
+                        <span className="block text-xs text-gray-500">{page.route}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-gray-900 mb-3">Popup Metrics</h2>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  ['Impressions', activePopupMetrics?.impressions ?? 0],
+                  ['CTA clicks', activePopupMetrics?.clicks ?? 0],
+                  ['Dismissals', activePopupMetrics?.dismissals ?? 0],
+                  ['Opt-outs', activePopupMetrics?.optOuts ?? 0],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-gray-200 p-4">
+                    <p className="text-xs text-gray-500">{label}</p>
+                    <p className="text-2xl font-semibold text-gray-900 mt-1">{value}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 mt-2">Counts are site-wide totals. GA4/Tag Manager also receive popup_impression, popup_cta_click, popup_dismiss, and popup_opt_out events.</p>
+            </section>
+            <MediaPicker
+              open={popupMediaPickerOpen}
+              onClose={() => setPopupMediaPickerOpen(false)}
+              multiple={false}
+              onSelect={(selectedItems) => {
+                const selected = selectedItems[0];
+                if (!selected || !popupMediaTarget) return;
+                setPopupImage(
+                  popupMediaTarget.site,
+                  popupMediaTarget.variant,
+                  selected.source_url,
+                  selected.alt || selected.title,
+                );
+              }}
+            />
+          </div>
+        )}
+
         {activeTab === 'site' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="space-y-1">
@@ -1388,7 +1651,7 @@ export default function B2BSettingsClient({
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
           {status === 'success' && <span className="text-sm text-green-600">Changes saved successfully.</span>}
-          {status === 'error' && <span className="text-sm text-red-600">Something went wrong while saving.</span>}
+          {status === 'error' && <span className="text-sm text-red-600">{saveErrorMessage || 'Something went wrong while saving.'}</span>}
         </div>
       </div>
     </div>

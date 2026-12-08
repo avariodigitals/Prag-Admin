@@ -252,6 +252,26 @@ export interface B2BLaunchConfig {
   message: string;
 }
 
+export interface B2BPopupConfig {
+  enabled: boolean;
+  title: string;
+  message: string;
+  imageUrl: string;
+  imageAlt: string;
+  mobileImageUrl: string;
+  ctaLabel: string;
+  ctaHref: string;
+  targetPages: string[];
+  dismissDays: number;
+}
+
+export interface B2BPopupMetrics {
+  impressions: number;
+  clicks: number;
+  dismissals: number;
+  optOuts: number;
+}
+
 export interface B2BSmtpConfig {
   provider: 'brevo' | 'microsoft365';
   useWordPressMailer: boolean;
@@ -292,6 +312,8 @@ export interface B2BSettings {
   footer: B2BFooterConfig;
   integrations: B2BIntegrationsConfig;
   launch: B2BLaunchConfig;
+  popup: B2BPopupConfig;
+  b2cPopup: B2BPopupConfig;
   scripts: B2BTrackingScripts;
   smtp: B2BSmtpConfig;
   forms: B2BFormRoutingRule[];
@@ -354,6 +376,8 @@ export interface B2BAdminStore {
   solutionBodies: B2BSolutionBodyOverrideMap;
   pages: B2BPageRecord[];
   settings: B2BSettings;
+  popupMetrics: B2BPopupMetrics;
+  b2cPopupMetrics: B2BPopupMetrics;
   seoOverrides: B2BSeoOverrideMap;
   audit: B2BAuditRecord[];
 }
@@ -996,6 +1020,30 @@ const DEFAULT_SETTINGS: B2BSettings = {
     enabled: false,
     title: 'Launch control is active',
     message: 'Use this switch to temporarily hold the b2b site for updates.',
+  },
+  popup: {
+    enabled: false,
+    title: '',
+    message: '',
+    imageUrl: '',
+    imageAlt: '',
+    mobileImageUrl: '',
+    ctaLabel: '',
+    ctaHref: '',
+    targetPages: [],
+    dismissDays: 30,
+  },
+  b2cPopup: {
+    enabled: false,
+    title: '',
+    message: '',
+    imageUrl: '',
+    imageAlt: '',
+    mobileImageUrl: '',
+    ctaLabel: '',
+    ctaHref: '',
+    targetPages: [],
+    dismissDays: 30,
   },
   scripts: {
     head: '',
@@ -1879,6 +1927,8 @@ const DEFAULT_STORE: B2BAdminStore = {
   solutionBodies: DEFAULT_SOLUTION_BODIES,
   pages: [],
   settings: DEFAULT_SETTINGS,
+  popupMetrics: { impressions: 0, clicks: 0, dismissals: 0, optOuts: 0 },
+  b2cPopupMetrics: { impressions: 0, clicks: 0, dismissals: 0, optOuts: 0 },
   seoOverrides: {},
   audit: [],
 };
@@ -2070,6 +2120,17 @@ export function normalizeSolutionBodies(content?: Partial<B2BSolutionBodyOverrid
   return result;
 }
 
+function normalizePopupConfig(popup?: Partial<B2BPopupConfig> | null): B2BPopupConfig {
+  return {
+    ...DEFAULT_SETTINGS.popup,
+    ...(popup ?? {}),
+    targetPages: Array.isArray(popup?.targetPages)
+      ? popup.targetPages.map((route) => String(route).trim()).filter(Boolean)
+      : [],
+    dismissDays: Math.min(365, Math.max(1, Math.floor(Number(popup?.dismissDays) || 30))),
+  };
+}
+
 function mergeSettings(settings?: Partial<B2BSettings> | null): B2BSettings {
   const legacyMenuItems = normalizeHeaderMenuItems(settings?.header?.menuItems);
 
@@ -2099,6 +2160,8 @@ function mergeSettings(settings?: Partial<B2BSettings> | null): B2BSettings {
       columns: Array.isArray(settings?.footer?.columns) ? settings.footer.columns : DEFAULT_SETTINGS.footer.columns,
     },
     launch: { ...DEFAULT_SETTINGS.launch, ...(settings?.launch ?? {}) },
+    popup: normalizePopupConfig(settings?.popup),
+    b2cPopup: normalizePopupConfig(settings?.b2cPopup),
     integrations: {
       ...DEFAULT_SETTINGS.integrations,
       ...(settings?.integrations ?? {}),
@@ -2589,6 +2652,18 @@ async function normalizeStore(parsed: Partial<B2BAdminStore>): Promise<B2BAdminS
     solutionBodies: normalizeSolutionBodies(parsed.solutionBodies),
     pages: normalizedPages,
     settings: mergeSettings(parsed.settings),
+    popupMetrics: {
+      impressions: Math.max(0, Math.floor(Number(parsed.popupMetrics?.impressions) || 0)),
+      clicks: Math.max(0, Math.floor(Number(parsed.popupMetrics?.clicks) || 0)),
+      dismissals: Math.max(0, Math.floor(Number(parsed.popupMetrics?.dismissals) || 0)),
+      optOuts: Math.max(0, Math.floor(Number(parsed.popupMetrics?.optOuts) || 0)),
+    },
+    b2cPopupMetrics: {
+      impressions: Math.max(0, Math.floor(Number(parsed.b2cPopupMetrics?.impressions) || 0)),
+      clicks: Math.max(0, Math.floor(Number(parsed.b2cPopupMetrics?.clicks) || 0)),
+      dismissals: Math.max(0, Math.floor(Number(parsed.b2cPopupMetrics?.dismissals) || 0)),
+      optOuts: Math.max(0, Math.floor(Number(parsed.b2cPopupMetrics?.optOuts) || 0)),
+    },
     seoOverrides: parsed.seoOverrides && typeof parsed.seoOverrides === 'object' ? parsed.seoOverrides : {},
     audit: Array.isArray(parsed.audit) ? parsed.audit : [],
   };
