@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, AlertCircle, Save, Plus, FileSpreadsheet, FileText, Trash2, Power } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Save, Plus, FileSpreadsheet, FileText, Trash2, Power, Eye, EyeOff } from 'lucide-react';
 import { revalidateSettings } from '@/lib/revalidateFrontend';
 
 type Portal = 'b2c' | 'b2b';
@@ -157,6 +157,8 @@ export default function AdminSettingsClient() {
     role: 'shop_manager',
     portals: ['b2c'] as Portal[],
   });
+  const [showNewUserPassword, setShowNewUserPassword] = useState(false);
+  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
 
   const tabs = useMemo(
     () => [
@@ -599,7 +601,7 @@ export default function AdminSettingsClient() {
                 <input className={inputCls} placeholder="Username" value={newUser.username} onChange={(e) => setNewUser((p) => ({ ...p, username: e.target.value }))} />
                 <input className={inputCls} placeholder="Display Name" value={newUser.name} onChange={(e) => setNewUser((p) => ({ ...p, name: e.target.value }))} />
                 <input className={inputCls} placeholder="Email" type="email" value={newUser.email} onChange={(e) => setNewUser((p) => ({ ...p, email: e.target.value }))} />
-                <input className={inputCls} type="password" autoComplete="new-password" placeholder="Temporary password (auto-generated if blank)" value={newUser.password} onChange={(e) => setNewUser((p) => ({ ...p, password: e.target.value }))} />
+                <div className="relative"><input className={`${inputCls} pr-12`} type={showNewUserPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Temporary password (auto-generated if blank)" value={newUser.password} onChange={(e) => setNewUser((p) => ({ ...p, password: e.target.value }))} /><button type="button" onClick={() => setShowNewUserPassword((visible) => !visible)} aria-label={showNewUserPassword ? 'Hide temporary password' : 'Show temporary password'} aria-pressed={showNewUserPassword} className="absolute inset-y-0 right-1 flex w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-500">{showNewUserPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button></div>
                 <select className={inputCls} value={newUser.role} onChange={(e) => setNewUser((p) => ({ ...p, role: e.target.value }))}>
                   {roles.map((role) => (
                     <option key={role} value={role}>{role}</option>
@@ -1101,7 +1103,7 @@ export default function AdminSettingsClient() {
               <input disabled={settings.smtp.useWordPressMailer} className={inputCls} value={settings.smtp.host} onChange={(e) => setSettings((p) => p ? { ...p, smtp: { ...p.smtp, host: e.target.value } } : p)} placeholder="smtp-relay.brevo.com" />
               <input disabled={settings.smtp.useWordPressMailer} className={inputCls} value={settings.smtp.port} onChange={(e) => setSettings((p) => p ? { ...p, smtp: { ...p.smtp, port: Number(e.target.value) || 587 } } : p)} placeholder="587" />
               <input disabled={settings.smtp.useWordPressMailer} className={inputCls} value={settings.smtp.username} onChange={(e) => setSettings((p) => p ? { ...p, smtp: { ...p.smtp, username: e.target.value } } : p)} placeholder="Brevo SMTP Login (e.g. xxx@brevo.com)" />
-              <input disabled={settings.smtp.useWordPressMailer} className={inputCls} type="password" value={settings.smtp.password} onChange={(e) => setSettings((p) => p ? { ...p, smtp: { ...p.smtp, password: e.target.value } } : p)} placeholder="Brevo SMTP Key (master password)" />
+              <div className="relative"><input disabled={settings.smtp.useWordPressMailer} className={`${inputCls} pr-12`} type={showSmtpPassword ? 'text' : 'password'} value={settings.smtp.password} onChange={(e) => setSettings((p) => p ? { ...p, smtp: { ...p.smtp, password: e.target.value } } : p)} placeholder="Brevo SMTP Key (master password)" /><button type="button" onClick={() => setShowSmtpPassword((visible) => !visible)} aria-label={showSmtpPassword ? 'Hide SMTP password' : 'Show SMTP password'} aria-pressed={showSmtpPassword} disabled={settings.smtp.useWordPressMailer} className="absolute inset-y-0 right-1 flex w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-40">{showSmtpPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button></div>
               <input disabled={settings.smtp.useWordPressMailer} className={inputCls} value={settings.smtp.fromEmail} onChange={(e) => setSettings((p) => p ? { ...p, smtp: { ...p.smtp, fromEmail: e.target.value } } : p)} placeholder="From Email (e.g. notifications@prag.global)" />
               <input disabled={settings.smtp.useWordPressMailer} className={inputCls} value={settings.smtp.fromName} onChange={(e) => setSettings((p) => p ? { ...p, smtp: { ...p.smtp, fromName: e.target.value } } : p)} placeholder="Sender Name (e.g. PRAG)" />
             </div>

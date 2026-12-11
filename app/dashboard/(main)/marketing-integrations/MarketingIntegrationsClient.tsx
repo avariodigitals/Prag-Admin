@@ -151,8 +151,8 @@ export default function MarketingIntegrationsClient() {
           </section>;
         })}
       </div>
-      <aside className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Off stops website-managed delivery. PRAG’s agency must also disable any matching tag published inside PRAG’s GTM container. For providers that remain Direct, the agency must avoid publishing a duplicate tag in GTM.</aside>
-      <aside className="rounded-xl border border-sky-100 bg-sky-50 p-4 text-sm text-sky-900">Direct tags and the GTM container will load only after consent. Proposed mapping: GA4 → Analytics; advertising pixels and advertising tags → Marketing. GTM loads when a configured provider category is accepted, and every tag in the container must enforce its own category. PRAG must approve this mapping before production activation.</aside>
+      <aside className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Off stops this provider from loading on the website and stops its website events. If the provider also has a tag in PRAG’s GTM container, the agency must turn that tag off there. Use Direct or GTM for a provider, not both.</aside>
+      <aside className="rounded-xl border border-sky-100 bg-sky-50 p-4 text-sm text-sky-900">Tags run after visitors accept the related cookies: GA4 uses Analytics; Meta, TikTok, Snapchat, and advertising tags use Marketing. PRAG’s agency must apply those consent rules to each GTM tag. PRAG must approve the cookie categories before production tracking is enabled.</aside>
       {message && <p role="status" className="flex items-center gap-2 text-sm text-gray-700">{message.includes('saved') ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}{message}</p>}
       {access === 'manage' && <button type="button" onClick={() => void save()} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-sky-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}{saving ? 'Saving…' : 'Save settings'}</button>}
       </div>

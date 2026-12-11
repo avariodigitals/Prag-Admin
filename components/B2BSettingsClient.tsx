@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Library, RefreshCcw, Save } from 'lucide-react';
+import { Library, RefreshCcw, Save, Eye, EyeOff } from 'lucide-react';
 import { revalidateB2BContent, revalidateFrontend } from '@/lib/revalidateFrontend';
 import B2BAccessClient from '@/components/B2BAccessClient';
 import B2BRedirectsClient from '@/components/B2BRedirectsClient';
@@ -302,6 +302,7 @@ export default function B2BSettingsClient({
 
   const [activeTab, setActiveTab] = useState<Section>(resolvedDefault);
   const [settings, setSettings] = useState<B2BSettings>(initialSettings);
+  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [saveErrorMessage, setSaveErrorMessage] = useState('');
@@ -1474,7 +1475,7 @@ export default function B2BSettingsClient({
             <label className="space-y-1"><span className="text-sm font-medium text-gray-700">Host</span><input className={inputCls} value={settings.smtp.host} onChange={(event) => setSettings((prev) => ({ ...prev, smtp: { ...prev.smtp, host: event.target.value } }))} /></label>
             <label className="space-y-1"><span className="text-sm font-medium text-gray-700">Port</span><input className={inputCls} value={settings.smtp.port} onChange={(event) => setSettings((prev) => ({ ...prev, smtp: { ...prev.smtp, port: Number(event.target.value) || 587 } }))} /></label>
             <label className="space-y-1"><span className="text-sm font-medium text-gray-700">Username</span><input className={inputCls} value={settings.smtp.username} onChange={(event) => setSettings((prev) => ({ ...prev, smtp: { ...prev.smtp, username: event.target.value } }))} /></label>
-            <label className="space-y-1"><span className="text-sm font-medium text-gray-700">Password</span><input className={inputCls} type="password" value={settings.smtp.password} onChange={(event) => setSettings((prev) => ({ ...prev, smtp: { ...prev.smtp, password: event.target.value } }))} /></label>
+            <label className="space-y-1"><span className="text-sm font-medium text-gray-700">Password</span><div className="relative"><input className={`${inputCls} pr-12`} type={showSmtpPassword ? 'text' : 'password'} value={settings.smtp.password} onChange={(event) => setSettings((prev) => ({ ...prev, smtp: { ...prev.smtp, password: event.target.value } }))} /><button type="button" onClick={() => setShowSmtpPassword((visible) => !visible)} aria-label={showSmtpPassword ? 'Hide SMTP password' : 'Show SMTP password'} aria-pressed={showSmtpPassword} className="absolute inset-y-0 right-1 flex w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-500">{showSmtpPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button></div></label>
             <label className="space-y-1"><span className="text-sm font-medium text-gray-700">From email</span><input className={inputCls} value={settings.smtp.fromEmail} onChange={(event) => setSettings((prev) => ({ ...prev, smtp: { ...prev.smtp, fromEmail: event.target.value } }))} /></label>
             <label className="space-y-1 md:col-span-2"><span className="text-sm font-medium text-gray-700">From name</span><input className={inputCls} value={settings.smtp.fromName} onChange={(event) => setSettings((prev) => ({ ...prev, smtp: { ...prev.smtp, fromName: event.target.value } }))} /></label>
             <div className="md:col-span-2 rounded-xl border border-gray-200 p-4 space-y-3 bg-gray-50">

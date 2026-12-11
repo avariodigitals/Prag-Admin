@@ -3,12 +3,15 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function ResetPasswordPage() {
   const [login, setLogin] = useState('');
   const [key, setKey] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [message, setMessage] = useState('');
   const [complete, setComplete] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -58,10 +61,16 @@ export default function ResetPasswordPage() {
           <p className="mb-6 text-sm leading-6 text-gray-600">Choose a password to finish setting up your PRAG portal access.</p>
           {!linkValid ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">This password setup link is missing or invalid. Ask the portal administrator to resend your invitation.</p> : <form onSubmit={(event) => void submit(event)} className="space-y-4">
             <label className="block text-sm font-medium text-gray-700">New password
-              <input type="password" required minLength={12} maxLength={256} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <div className="relative mt-1">
+                <input type={showPassword ? 'text' : 'password'} required minLength={12} maxLength={256} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} className="h-12 w-full rounded-xl border border-gray-200 px-4 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide new password' : 'Show new password'} aria-pressed={showPassword} className="absolute inset-y-0 right-1 flex w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 hover:text-gray-800 focus:outline-none focus:ring-2 focus:ring-sky-500">{showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}</button>
+              </div>
             </label>
             <label className="block text-sm font-medium text-gray-700">Confirm password
-              <input type="password" required minLength={12} maxLength={256} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <div className="relative mt-1">
+                <input type={showConfirmation ? 'text' : 'password'} required minLength={12} maxLength={256} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="h-12 w-full rounded-xl border border-gray-200 px-4 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <button type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? 'Hide password confirmation' : 'Show password confirmation'} aria-pressed={showConfirmation} className="absolute inset-y-0 right-1 flex w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 hover:text-gray-800 focus:outline-none focus:ring-2 focus:ring-sky-500">{showConfirmation ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}</button>
+              </div>
             </label>
             {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
             <button type="submit" disabled={saving} className="h-12 w-full rounded-xl bg-sky-700 font-semibold text-white hover:bg-sky-800 disabled:opacity-60">{saving ? 'Saving password…' : 'Set password'}</button>
