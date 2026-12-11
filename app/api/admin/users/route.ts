@@ -105,6 +105,7 @@ export async function GET() {
       portals: state.portals,
       b2bSections: Array.isArray(state.b2bSections) ? state.b2bSections : [],
       b2cModules: Array.isArray(state.b2cModules) ? state.b2cModules : [],
+      marketingIntegrationsAccess: state.marketingIntegrationsAccess ?? 'role',
     };
   });
 
@@ -164,6 +165,7 @@ export async function POST(req: NextRequest) {
           portals: Array.isArray(body.portals) ? body.portals.filter((portal: unknown) => portal === 'b2c' || portal === 'b2b') : ['b2c'],
           b2bSections: sanitizeB2BSections(body.b2bSections),
           b2cModules: sanitizeB2CModules(body.b2cModules),
+          marketingIntegrationsAccess: ['none', 'view', 'manage'].includes(body.marketingIntegrationsAccess) ? body.marketingIntegrationsAccess : undefined,
         },
       },
     }));
@@ -247,10 +249,13 @@ export async function PUT(req: NextRequest) {
             .filter((portal: unknown): portal is 'b2c' | 'b2b' => portal === 'b2c' || portal === 'b2b')
         : existing.portals;
       users[String(userId)] = {
+        ...existing,
         active: typeof body.active === 'boolean' ? body.active : existing.active,
         portals: nextPortals,
         b2bSections: sanitizeB2BSections(body.b2bSections) ?? existing.b2bSections,
         b2cModules: sanitizeB2CModules(body.b2cModules) ?? existing.b2cModules,
+        marketingIntegrationsAccess: body.marketingIntegrationsAccess === 'role' ? undefined
+          : ['none', 'view', 'manage'].includes(body.marketingIntegrationsAccess) ? body.marketingIntegrationsAccess : existing.marketingIntegrationsAccess,
       };
     }
 
@@ -276,6 +281,7 @@ export async function PUT(req: NextRequest) {
       portals: updatedStore.users[String(id)]?.portals ?? ['b2c'],
       b2bSections: updatedStore.users[String(id)]?.b2bSections ?? [],
       b2cModules: updatedStore.users[String(id)]?.b2cModules ?? [],
+      marketingIntegrationsAccess: updatedStore.users[String(id)]?.marketingIntegrationsAccess ?? 'none',
     })),
   });
 }

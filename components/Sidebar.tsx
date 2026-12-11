@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, ShoppingBag, ShoppingCart, Users, Settings, FileText, LogOut, ExternalLink, Menu, X, MapPin, BarChart3, Shield, ArrowLeftRight, ChevronDown, FolderTree, Image as ImageIcon, RefreshCw, Truck } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, ShoppingCart, Users, Settings, FileText, LogOut, ExternalLink, Menu, X, MapPin, BarChart3, Shield, ArrowLeftRight, ChevronDown, FolderTree, Image as ImageIcon, RefreshCw, Truck, Megaphone, UserPlus } from 'lucide-react';
 
 interface NavChild {
   href: string;
@@ -54,6 +54,8 @@ const NAV: NavItem[] = [
   { href: '/dashboard/stores', label: 'Stores', icon: MapPin, moduleKey: 'stores', tooltip: 'Manage PRAG store locations' },
   { href: '/dashboard/shipping', label: 'Shipping', icon: Truck, moduleKey: 'shipping', tooltip: 'Manage shipping options, city-based delivery zones and pricing' },
   { href: '/dashboard/settings', label: 'Site Settings', icon: Settings, moduleKey: 'siteSettings', tooltip: 'Configure site-wide settings' },
+  { href: '/dashboard/marketing-integrations', label: 'Marketing Integrations', icon: Megaphone, moduleKey: 'marketingIntegrations', tooltip: 'Configure website tracking integrations' },
+  { href: '/dashboard/marketing-agency-access', label: 'Agency Access', icon: UserPlus, moduleKey: 'blog', tooltip: 'Invite or revoke temporary marketing agency access' },
 ];
 
 export default function Sidebar({

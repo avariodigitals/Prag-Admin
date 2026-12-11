@@ -15,6 +15,7 @@ type ManagedUser = {
   active: boolean;
   portals: Portal[];
   b2cModules?: AdminModuleKey[];
+  marketingIntegrationsAccess?: 'none' | 'view' | 'manage' | 'role';
 };
 
 type FormRule = {
@@ -37,7 +38,8 @@ type AdminModuleKey =
   | 'stores'
   | 'shipping'
   | 'siteSettings'
-  | 'adminSettings';
+  | 'adminSettings'
+  | 'marketingIntegrations';
 
 type WhatsAppChatOption = {
   label: string;
@@ -77,6 +79,7 @@ type SettingsPayload = {
   forms: FormRule[];
   accessControl: {
     roleModuleVisibility: Record<string, Partial<Record<AdminModuleKey, boolean>>>;
+    roleMarketingIntegrationsAccess: Record<string, 'none' | 'view' | 'manage'>;
   };
 };
 
@@ -93,6 +96,7 @@ const MODULE_LABELS: Array<{ key: AdminModuleKey; label: string }> = [
   { key: 'shipping', label: 'Shipping' },
   { key: 'siteSettings', label: 'Site Settings' },
   { key: 'adminSettings', label: 'Admin Settings' },
+  { key: 'marketingIntegrations', label: 'Marketing Integrations' },
 ];
 
 type AuditLog = {
@@ -212,6 +216,7 @@ export default function AdminSettingsClient() {
             ...settingsJson,
             accessControl: {
               roleModuleVisibility: settingsJson.accessControl?.roleModuleVisibility ?? {},
+              roleMarketingIntegrationsAccess: settingsJson.accessControl?.roleMarketingIntegrationsAccess ?? {},
             },
           }
         : null);
@@ -373,6 +378,7 @@ export default function AdminSettingsClient() {
           active: typeof updates.active === 'boolean' ? updates.active : user.active,
           portals: updates.portals ?? user.portals,
           b2cModules: updates.b2cModules ?? user.b2cModules,
+          marketingIntegrationsAccess: Object.prototype.hasOwnProperty.call(updates, 'marketingIntegrationsAccess') ? updates.marketingIntegrationsAccess : user.marketingIntegrationsAccess,
         }),
       });
       setStatus(res.ok ? 'success' : 'error');
@@ -386,6 +392,7 @@ export default function AdminSettingsClient() {
             portals: updates.portals ?? existing.portals,
             roles: updates.role ? [updates.role] : existing.roles,
             b2cModules: updates.b2cModules ?? existing.b2cModules,
+            marketingIntegrationsAccess: Object.prototype.hasOwnProperty.call(updates, 'marketingIntegrationsAccess') ? updates.marketingIntegrationsAccess : existing.marketingIntegrationsAccess,
           };
         }));
       }
@@ -685,7 +692,7 @@ export default function AdminSettingsClient() {
                           aria-label="Select all users"
                         />
                       </th>
-                      {['Name', 'Email', 'Role', 'Portal Access', 'B2C Modules', 'Active', 'Actions'].map((h) => (
+                      {['Name', 'Email', 'Role', 'Portal Access', 'B2C Modules', 'Marketing Access', 'Active', 'Actions'].map((h) => (
                         <th key={h} className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
                       ))}
                     </tr>
@@ -693,7 +700,7 @@ export default function AdminSettingsClient() {
                   <tbody className="divide-y divide-gray-100">
                     {filteredUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-3 py-6 text-center text-gray-400">No users found for the selected role filter.</td>
+                        <td colSpan={9} className="px-3 py-6 text-center text-gray-400">No users found for the selected role filter.</td>
                       </tr>
                     ) : (
                       filteredUsers.map((u) => (
@@ -736,6 +743,11 @@ export default function AdminSettingsClient() {
                                 {Array.isArray(u.b2cModules) && u.b2cModules.length > 0 ? `${u.b2cModules.length} selected` : 'Role default'}
                               </span>
                             </div>
+                          </td>
+                          <td className="px-3 py-3">
+                            <select className="h-9 px-2 rounded border border-gray-200 text-sm" value={u.marketingIntegrationsAccess ?? 'role'} onChange={(e) => void updateUser(u, { marketingIntegrationsAccess: e.target.value as 'none' | 'view' | 'manage' | 'role' })} aria-label={`Marketing integrations access for ${u.email}`}>
+                              <option value="role">Role default</option><option value="none">No access</option><option value="view">View</option><option value="manage">Manage</option>
+                            </select>
                           </td>
                           <td className="px-3 py-3">
                             <button
@@ -874,6 +886,18 @@ export default function AdminSettingsClient() {
                   ))}
                 </tbody>
               </table>
+            </div>
+            <div className="rounded-xl border border-gray-200 p-4">
+              <h3 className="text-sm font-semibold text-gray-800">Marketing Integrations permissions by role</h3>
+              <p className="mt-1 text-xs text-gray-500">Administrators retain Manage access. Use per-user assignment above for delegated staff.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {roles.map((role) => <label key={role} className="space-y-1 text-sm text-gray-700">{role}
+                  <select className="w-full rounded-lg border border-gray-200 px-3 py-2" value={role === 'administrator' ? 'manage' : settings.accessControl.roleMarketingIntegrationsAccess[role] ?? 'none'} disabled={role === 'administrator'} onChange={(e) => setSettings((current) => current ? { ...current, accessControl: { ...current.accessControl, roleMarketingIntegrationsAccess: { ...current.accessControl.roleMarketingIntegrationsAccess, [role]: e.target.value as 'none' | 'view' | 'manage' } } } : current)}>
+                    <option value="none">No access</option><option value="view">View</option><option value="manage">Manage</option>
+                  </select>
+                </label>)}
+              </div>
+              <p className="mt-3 text-xs text-gray-500">Save these settings with the existing Save Changes action.</p>
             </div>
           </div>
         )}

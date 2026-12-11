@@ -16,6 +16,7 @@ interface FormPayload {
 interface RoleModuleVisibilityPayload {
   [role: string]: Partial<Record<(typeof ADMIN_MODULE_KEYS)[number], boolean>>;
 }
+interface RoleMarketingAccessPayload { [role: string]: 'none' | 'view' | 'manage'; }
 
 async function discoverForms() {
   try {
@@ -78,6 +79,7 @@ export async function GET() {
     forms: store.forms,
     accessControl: {
       roleModuleVisibility: store.roleModuleVisibility,
+      roleMarketingIntegrationsAccess: store.roleMarketingIntegrationsAccess ?? {},
     },
   });
 }
@@ -95,6 +97,7 @@ export async function PUT(req: NextRequest) {
   const body = await req.json();
 
   const incomingRoleModuleVisibility = body?.accessControl?.roleModuleVisibility as RoleModuleVisibilityPayload | undefined;
+  const incomingMarketingAccess = body?.accessControl?.roleMarketingIntegrationsAccess as RoleMarketingAccessPayload | undefined;
   const sanitizedRoleModuleVisibility = incomingRoleModuleVisibility
     ? Object.fromEntries(
         Object.entries(incomingRoleModuleVisibility).map(([role, modules]) => [
@@ -104,6 +107,11 @@ export async function PUT(req: NextRequest) {
           ),
         ]),
       )
+    : undefined;
+  const sanitizedMarketingAccess = incomingMarketingAccess
+    ? Object.fromEntries(Object.entries(incomingMarketingAccess).map(([role, value]) => [
+        String(role), ['none', 'view', 'manage'].includes(value) ? value : 'none',
+      ])) as RoleMarketingAccessPayload
     : undefined;
 
   try {
@@ -128,6 +136,7 @@ export async function PUT(req: NextRequest) {
           }))
         : current.forms,
       roleModuleVisibility: sanitizedRoleModuleVisibility ?? current.roleModuleVisibility,
+      roleMarketingIntegrationsAccess: sanitizedMarketingAccess ?? current.roleMarketingIntegrationsAccess,
     }));
 
     await appendAuditLog({
@@ -144,6 +153,7 @@ export async function PUT(req: NextRequest) {
       forms: next.forms,
       accessControl: {
         roleModuleVisibility: next.roleModuleVisibility,
+        roleMarketingIntegrationsAccess: next.roleMarketingIntegrationsAccess ?? {},
       },
     });
   } catch (error) {

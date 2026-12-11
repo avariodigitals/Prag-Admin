@@ -76,6 +76,26 @@ export async function revalidateFrontend(options: RevalidateOptions = {}) {
   );
 }
 
+export async function revalidateMarketingFrontends() {
+  const secret = process.env.REVALIDATE_SECRET || process.env.NEXT_PUBLIC_REVALIDATE_SECRET || 'dev-secret';
+  const targets = [
+    process.env.MARKETING_REVALIDATE_B2C_URL || process.env.NEXT_PUBLIC_B2C_URL,
+    process.env.MARKETING_REVALIDATE_B2B_URL || process.env.NEXT_PUBLIC_B2B_URL,
+  ];
+  const results = await Promise.all(targets.map(async (base) => {
+    if (!base) return false;
+    try {
+      const response = await fetch(`${base.replace(/\/$/, '')}/api/revalidate?secret=${secret}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths: ['/'], tags: ['marketing-integrations', 'ecommerce-config', 'b2b-public-content'] }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      return response.ok;
+    } catch { return false; }
+  }));
+  return { success: results.every(Boolean), results };
+}
+
 export async function revalidateProducts() {
   await revalidateFrontend({
     paths: ['/', '/products', '/products/voltage-stabilizers', '/products/inverters', '/products/batteries', '/products/solar', '/sitemap.xml'],

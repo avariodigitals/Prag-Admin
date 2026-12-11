@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { cookies } from 'next/headers';
+import { emptyMarketingIntegrations } from './marketingIntegrations';
 
 export type PortalAccess = 'b2c' | 'b2b';
 
@@ -60,6 +61,32 @@ export interface ManagedUserState {
   portals: PortalAccess[];
   b2bSections?: B2BSectionKey[];
   b2cModules?: AdminModuleKey[];
+  marketingIntegrationsAccess?: 'none' | 'view' | 'manage';
+  marketingScriptsAccess?: 'none' | 'view' | 'manage';
+  marketingAgencyInvite?: boolean;
+  marketingAgencyInviteActive?: boolean;
+  marketingAgencyInviteEmail?: string;
+  marketingAgencyInviteExpiresAt?: string;
+  marketingAgencyInvitedBy?: string;
+  marketingAgencyInviteEmailSent?: boolean;
+}
+
+export type MarketingProvider = 'gtm' | 'ga4' | 'meta' | 'tiktok' | 'snapchat' | 'googleAds' | 'linkedin' | 'pinterest' | 'x' | 'reddit' | 'microsoftAds' | 'other';
+export type MarketingDelivery = 'direct' | 'gtm' | 'off';
+export interface MarketingProviderConfig {
+  enabled: boolean;
+  delivery: MarketingDelivery;
+  id: string;
+}
+export interface SiteMarketingConfig {
+  migrated: boolean;
+  providers: Record<MarketingProvider, MarketingProviderConfig>;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+export interface MarketingIntegrationsConfig {
+  corporate: SiteMarketingConfig;
+  shop: SiteMarketingConfig;
 }
 
 export interface WhatsAppChatOption {
@@ -131,6 +158,7 @@ export const ADMIN_MODULE_KEYS = [
   'shipping',
   'siteSettings',
   'adminSettings',
+  'marketingIntegrations',
 ] as const;
 
 export type AdminModuleKey = (typeof ADMIN_MODULE_KEYS)[number];
@@ -143,6 +171,8 @@ export interface AdminConfigStore {
   forms: FormRoutingRule[];
   roleModuleVisibility: RoleModuleVisibility;
   audit: AuditRecord[];
+  marketingIntegrations?: MarketingIntegrationsConfig;
+  roleMarketingIntegrationsAccess?: Record<string, 'none' | 'view' | 'manage'>;
   b2cPages?: B2CPageRecord[];
 }
 
@@ -159,6 +189,7 @@ const FULL_ACCESS: Record<AdminModuleKey, boolean> = {
   shipping: true,
   siteSettings: true,
   adminSettings: true,
+  marketingIntegrations: false,
 };
 
 // ─── WordPress persistence (production) ──────────────────────────────────────
@@ -281,7 +312,9 @@ const DEFAULT_STORE: AdminConfigStore = {
       adminSettings: false,
     },
   },
+  roleMarketingIntegrationsAccess: { administrator: 'manage' },
   audit: [],
+  marketingIntegrations: emptyMarketingIntegrations(),
   b2cPages: [],
 };
 
@@ -309,6 +342,8 @@ function mergeWithDefaults(parsed: Partial<AdminConfigStore>): AdminConfigStore 
       ...(parsed.roleModuleVisibility ?? {}),
     },
     audit: Array.isArray(parsed.audit) ? parsed.audit : [],
+    roleMarketingIntegrationsAccess: parsed.roleMarketingIntegrationsAccess ?? DEFAULT_STORE.roleMarketingIntegrationsAccess,
+    marketingIntegrations: parsed.marketingIntegrations ?? DEFAULT_STORE.marketingIntegrations,
     b2cPages: Array.isArray(parsed.b2cPages) ? parsed.b2cPages : [],
   };
 }
@@ -365,7 +400,26 @@ async function writeToFile(data: AdminConfigStore): Promise<void> {
 // source of truth and localhost content can never reach the live site.
 export async function readAdminStore(token?: string): Promise<AdminConfigStore> {
   try {
-    return await readFromWordPress(token);
+    const remote = await readFromWordPress(token);
+    if (process.env.NODE_ENV === 'production') return remote;
+    try {
+      const local = JSON.parse(await fs.readFile(STORE_PATH, 'utf8')) as Partial<AdminConfigStore>;
+      if (!local.marketingIntegrations && !local.roleMarketingIntegrationsAccess && !Object.values(local.users ?? {}).some((user) => user.marketingIntegrationsAccess || user.marketingAgencyInvite || user.marketingScriptsAccess)) return remote;
+      const localMarketingUsers = Object.fromEntries(Object.entries(local.users ?? {}).filter(([, user]) => user.marketingIntegrationsAccess || user.marketingAgencyInvite || user.marketingScriptsAccess));
+      const users = { ...remote.users };
+      for (const [id, localUser] of Object.entries(localMarketingUsers)) {
+        users[id] = { ...(remote.users[id] ?? { active: true, portals: ['b2c'] }), ...localUser };
+      }
+      return {
+        ...remote,
+        marketingIntegrations: local.marketingIntegrations ?? remote.marketingIntegrations,
+        roleMarketingIntegrationsAccess: local.roleMarketingIntegrationsAccess ?? remote.roleMarketingIntegrationsAccess,
+        users,
+        audit: [...(local.audit ?? []).filter((entry) => entry.action.startsWith('marketing_integrations.') || entry.action.startsWith('marketing_agency.') || entry.action.startsWith('marketing_custom_scripts.')), ...remote.audit],
+      };
+    } catch {
+      return remote;
+    }
   } catch {
     if (token || process.env.NODE_ENV === 'production') throw new Error('Failed to read admin store from WordPress');
     return DEFAULT_STORE;
