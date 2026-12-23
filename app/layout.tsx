@@ -1,8 +1,14 @@
 import type { Metadata } from 'next';
-import { Space_Grotesk } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
-const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space-grotesk' });
+const spaceGrotesk = localFont({
+  src: './fonts/space-grotesk.woff2',
+  weight: '400 700',
+  style: 'normal',
+  variable: '--font-space-grotesk',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'PRAG Admin',

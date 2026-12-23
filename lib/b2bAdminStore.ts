@@ -920,7 +920,7 @@ const DEFAULT_SETTINGS: B2BSettings = {
   footer: {
     ctaTitle: 'Stop Losing Money to Bad Power',
     ctaDescription: 'Talk to a PRAG engineer today and fix your power issues permanently.',
-    primaryCtaLabel: 'Get a Free Power Assessment',
+    primaryCtaLabel: 'Use the Power Calculator',
     primaryCtaHref: '/power-calculator',
     secondaryCtaLabel: 'WhatsApp Us Now',
     secondaryCtaHref: 'https://wa.me/2348032170129',
