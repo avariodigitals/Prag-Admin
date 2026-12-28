@@ -93,8 +93,6 @@ Delivery Timeframes
 Shipping Costs
 Shipping costs are calculated based on the weight and dimensions of your order, as well as your delivery location. The exact shipping cost will be displayed at checkout before you complete your purchase.
 
-Free Shipping on orders above ₦500,000 within Lagos
-
 Order Tracking
 Once your order has been shipped, you will receive a confirmation email with a tracking number. You can use this number to track your package's journey to your doorstep through our website or the courier's tracking portal.
 

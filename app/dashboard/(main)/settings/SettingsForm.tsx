@@ -110,7 +110,7 @@ const HARDCODED_DEFAULTS: SiteSettings = {
     { question: 'How do I know what battery I need?', answer: 'Battery sizing depends on your inverter size, how long you want backup power, and your daily energy usage. A 12V system works for small setups, while 48V is better for larger loads. Lithium batteries last longer and charge faster than lead-acid. Use our Power Calculator or talk to our team to match the right battery capacity (Ah) to your inverter and runtime needs.' },
     { question: 'How long will my battery last?', answer: 'Battery runtime depends on capacity (kWh), the load you are running, and battery chemistry. A 2.4kWh lithium battery powering a 300W load gives roughly 6–7 hours of backup. Lithium batteries typically last 5–10 years with proper use, while lead-acid batteries last 2–4 years. Our team can help you estimate runtime for your specific setup.' },
     { question: 'Do PRAG products come with warranty?', answer: 'Yes. All PRAG products come with a manufacturer\'s warranty — typically 5 years for inverters and stabilizers, and up to 10 years for lithium batteries. Warranty covers manufacturing defects and component failures under normal use. Your warranty is activated automatically at purchase.' },
-    { question: 'Do you deliver nationwide?', answer: 'Yes, we deliver to all 36 states in Nigeria. Orders within Lagos arrive within 1–2 business days, while other states typically take 2–5 business days. Shipping is free on orders over ₦500,000. You will receive tracking details once your order is dispatched.' },
+    { question: 'Do you deliver nationwide?', answer: 'Yes, we deliver to all 36 states in Nigeria. Orders within Lagos arrive within 1–2 business days, while other states typically take 2–5 business days. You will receive tracking details once your order is dispatched.' },
     { question: 'Can I get help choosing the right product?', answer: 'Absolutely. You can use our Power Calculator for an instant recommendation, chat with us on WhatsApp, call our support line, or visit any PRAG store. Our team will guide you to the right inverter, battery, or solar setup based on your budget and power needs.' },
     { question: 'Can PRAG help with installation?', answer: 'Yes. PRAG offers professional installation through our certified engineers and authorized partner network across Nigeria. We handle everything from residential inverter setups to full solar installations. Schedule an installation by contacting us or visiting a PRAG store after your purchase.' },
   ],
@@ -506,7 +506,7 @@ export default function SettingsForm({ initialSettings }: { initialSettings: Sit
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Announcement Bar</p>
             <div className="space-y-1.5">
               <label className={labelCls}>Announcement Text</label>
-              <input value={form.announcement_bar} onChange={e => setField('announcement_bar', e.target.value)} className={inputCls} placeholder="Free shipping on orders over ₦500,000!" />
+              <input value={form.announcement_bar} onChange={e => setField('announcement_bar', e.target.value)} className={inputCls} placeholder="Delivery available to all 36 states" />
               <p className="text-xs text-gray-400">Leave empty to hide the announcement bar.</p>
             </div>
           </div>
