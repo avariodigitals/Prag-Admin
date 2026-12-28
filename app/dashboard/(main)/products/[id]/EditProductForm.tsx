@@ -9,6 +9,7 @@ import MediaPicker from '@/components/MediaPicker';
 
 const RichTextEditor = dynamic(() => import('@/components/RichTextEditor'), { ssr: false });
 import { revalidateProducts } from '@/lib/revalidateFrontend';
+import { MODEL_NO_META_KEY, readModelNo } from '@/lib/productSheet';
 
 const WP_API_URL = process.env.NEXT_PUBLIC_WP_API_URL || 'https://central.prag.global/wp-json';
 
@@ -40,6 +41,7 @@ interface ProductRecord {
   attributes?: Attribute[];
   categories?: { id: number; name?: string; slug?: string }[];
   images?: ProductImage[];
+  meta_data?: { key: string; value: unknown }[];
 }
 interface ProductDoc {
   id: number;
@@ -64,6 +66,8 @@ export default function EditProductForm({
   const [status, setStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
 
   const [name, setName] = useState(product.name ?? '');
+  const savedModelNo = readModelNo(product.meta_data);
+  const [modelNo, setModelNo] = useState(savedModelNo);
   const [sku, setSku] = useState(product.sku ?? '');
   const [regularPrice, setRegularPrice] = useState(product.regular_price ?? '');
   const [salePrice, setSalePrice] = useState(product.sale_price ?? '');
@@ -330,6 +334,7 @@ export default function EditProductForm({
       categories: selectedCategories.map((c) => ({ id: c.id })),
       attributes: attributes.map(a => ({ id: a.id, name: a.name, options: a.options, visible: true })),
       images: images.map(img => ({ id: img.id, src: img.src, alt: img.alt })),
+      ...(modelNo.trim() !== savedModelNo && { meta_data: [{ key: MODEL_NO_META_KEY, value: modelNo.trim() }] }),
     };
 
     const res = await fetch('/api/products', {
@@ -389,6 +394,11 @@ export default function EditProductForm({
               <input value={name} onChange={e => setName(e.target.value)} className={inputCls} />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="product-model-no" className={labelCls}>Model No <span className="text-gray-400 font-normal">optional</span></label>
+                <input id="product-model-no" value={modelNo} onChange={e => setModelNo(e.target.value)} className={inputCls} />
+                <p className="text-xs text-gray-400">Shown before the SKU on the product page only. Hidden when empty.</p>
+              </div>
               <div className="space-y-1.5">
                 <label className={labelCls}>SKU</label>
                 <input value={sku} onChange={e => setSku(e.target.value)} className={inputCls} placeholder="PRAG-001" />

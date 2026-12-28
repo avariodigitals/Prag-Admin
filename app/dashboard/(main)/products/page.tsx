@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import ProductActions from './ProductActions';
 import QuickEditButton from './QuickEditButton';
+import ProductTransfer from './ProductTransfer';
 
 interface Props { searchParams: Promise<{ page?: string; search?: string; status?: string; category?: string; orderby?: string; order?: string; stock?: string }> }
 
@@ -47,8 +48,9 @@ export default async function ProductsPage({ searchParams }: Props) {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Products</h1>
         <p className="text-gray-500 text-sm mt-1">{total} total products in WooCommerce</p>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <Link href="/dashboard/products/new" className="px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-700 text-white hover:bg-sky-800 transition-colors">Create Product</Link>
+          <ProductTransfer filters={{ search: sp.search, status: sp.status, category: sp.category, stock: sp.stock }} />
           {canManageAccess && (
             <Link href="/dashboard/admin-settings" className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-900 text-white hover:bg-black transition-colors">Manage Access</Link>
           )}
