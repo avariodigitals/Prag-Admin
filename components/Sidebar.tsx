@@ -74,6 +74,7 @@ export default function Sidebar({
   const [isOpen, setIsOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set());
   const [cacheStatus, setCacheStatus] = useState<'idle' | 'clearing' | 'done' | 'error'>('idle');
+  const [cacheError, setCacheError] = useState('');
   const allowed = new Set(allowedModules ?? []);
   const baseItems = NAV.filter((item) => allowedModules === undefined || allowed.has(item.moduleKey));
   const navItems: NavItem[] = canManageAccess && (allowedModules === undefined || allowed.has('adminSettings'))
@@ -112,12 +113,16 @@ export default function Sidebar({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scope: 'all' }),
       });
-      if (!res.ok) throw new Error('Failed');
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.failed ? data.error : 'Failed — try again');
+      }
       setCacheStatus('done');
       setTimeout(() => setCacheStatus('idle'), 3000);
-    } catch {
+    } catch (error) {
+      setCacheError(error instanceof Error ? error.message : 'Failed — try again');
       setCacheStatus('error');
-      setTimeout(() => setCacheStatus('idle'), 3000);
+      setTimeout(() => setCacheStatus('idle'), 8000);
     }
   }
 
@@ -230,7 +235,7 @@ export default function Sidebar({
             }`}
           >
             <RefreshCw size={16} className={cacheStatus === 'clearing' ? 'animate-spin' : ''} />
-            {cacheStatus === 'clearing' ? 'Clearing cache…' : cacheStatus === 'done' ? 'Cache cleared!' : cacheStatus === 'error' ? 'Failed — try again' : 'Clear Site Cache'}
+            {cacheStatus === 'clearing' ? 'Clearing cache…' : cacheStatus === 'done' ? 'Cache cleared!' : cacheStatus === 'error' ? cacheError : 'Clear Site Cache'}
           </button>}
           <a href="https://shop.prag.global" target="_blank" rel="noopener noreferrer" title="Open the PRAG storefront in a new tab"
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors">

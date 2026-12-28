@@ -64,6 +64,7 @@ export default function EditProductForm({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('General');
   const [status, setStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const [notRefreshed, setNotRefreshed] = useState<string[]>([]);
 
   const [name, setName] = useState(product.name ?? '');
   const savedModelNo = readModelNo(product.meta_data);
@@ -346,7 +347,7 @@ export default function EditProductForm({
     setStatus(res.ok ? 'success' : 'error');
     if (res.ok) {
       const data = await res.json();
-      await revalidateProducts();
+      setNotRefreshed(await revalidateProducts().catch(() => []));
       setTimeout(() => {
         setStatus('idle');
         if (isCreateMode && data?.id) {
@@ -364,6 +365,11 @@ export default function EditProductForm({
       {status === 'success' && (
         <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-100 rounded-xl text-green-700 text-sm">
           <CheckCircle2 size={16} /> Product saved successfully!
+        </div>
+      )}
+      {notRefreshed.length > 0 && (
+        <div role="status" className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-100 rounded-xl text-amber-800 text-sm">
+          <AlertCircle size={16} className="shrink-0" /> Saved, but {notRefreshed.join(' and ')} could not be refreshed. The change will appear there within a few minutes.
         </div>
       )}
       {status === 'error' && (

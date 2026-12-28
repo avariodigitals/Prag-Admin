@@ -20,8 +20,9 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const scope: 'products' | 'all' = body?.scope === 'all' ? 'all' : 'products';
 
+    let failed: string[];
     if (scope === 'all') {
-      await revalidateFrontend({
+      failed = await revalidateFrontend({
         paths: ['/', '/products', '/sitemap.xml', '/robots.txt'],
         tags: [
           // B2C (shop)
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
         ],
       });
     } else {
-      await revalidateFrontend({
+      failed = await revalidateFrontend({
         paths: ['/', '/products', '/sitemap.xml'],
         tags: [
           'products-list', 'product-by-slug', 'featured-products', 'flash-sale-products',
@@ -47,6 +48,9 @@ export async function POST(request: Request) {
       });
     }
 
+    if (failed.length > 0) {
+      return NextResponse.json({ ok: false, failed, error: `Not refreshed: ${failed.join(', ')}` }, { status: 502 });
+    }
     return NextResponse.json({ ok: true, scope, timestamp: new Date().toISOString() });
   } catch (error) {
     return NextResponse.json(

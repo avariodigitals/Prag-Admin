@@ -40,7 +40,8 @@ const B2B_TAGS = [
   'b2b-hidden-categories',
 ];
 
-export async function revalidateFrontend(options: RevalidateOptions = {}) {
+/** Returns the sites that did not refresh, so callers can tell the user. */
+export async function revalidateFrontend(options: RevalidateOptions = {}): Promise<string[]> {
   const secret = process.env.REVALIDATE_SECRET || process.env.NEXT_PUBLIC_REVALIDATE_SECRET || 'dev-secret';
   const { paths, tags, b2bOnly, b2cOnly } = options;
 
@@ -59,21 +60,25 @@ export async function revalidateFrontend(options: RevalidateOptions = {}) {
   if (!b2bOnly) targets.push(PRAG_URL);
   if (!b2cOnly) targets.push(B2B_URL);
 
-  await Promise.allSettled(
+  const failed = await Promise.all(
     targets.map(async (base) => {
       try {
-        const res = await fetch(`${base}/api/revalidate?secret=${secret}`, {
+        const res = await fetch(`${base}/api/revalidate?secret=${encodeURIComponent(secret)}`, {
           ...fetchOpts,
           signal: AbortSignal.timeout(10_000),
         });
         if (!res.ok) {
           console.warn(`[revalidate] ${base} responded ${res.status}`);
+          return new URL(base).host;
         }
+        return null;
       } catch (err) {
         console.warn(`[revalidate] ${base} failed:`, err);
+        return base.replace(/^https?:\/\//, '');
       }
     })
   );
+  return failed.filter((site) => site !== null);
 }
 
 export async function revalidateMarketingFrontends() {
@@ -85,7 +90,7 @@ export async function revalidateMarketingFrontends() {
   const results = await Promise.all(targets.map(async (base) => {
     if (!base) return false;
     try {
-      const response = await fetch(`${base.replace(/\/$/, '')}/api/revalidate?secret=${secret}`, {
+      const response = await fetch(`${base.replace(/\/$/, '')}/api/revalidate?secret=${encodeURIComponent(secret)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ paths: ['/'], tags: ['marketing-integrations', 'ecommerce-config', 'b2b-public-content'] }),
         signal: AbortSignal.timeout(10_000),
@@ -96,8 +101,8 @@ export async function revalidateMarketingFrontends() {
   return { success: results.every(Boolean), results };
 }
 
-export async function revalidateProducts() {
-  await revalidateFrontend({
+export async function revalidateProducts(): Promise<string[]> {
+  return revalidateFrontend({
     paths: ['/', '/products', '/products/voltage-stabilizers', '/products/inverters', '/products/batteries', '/products/solar', '/sitemap.xml'],
     tags: [
       'products-list', 'product-by-slug', 'featured-products', 'flash-sale-products',
